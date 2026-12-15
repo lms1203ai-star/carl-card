@@ -190,3 +190,154 @@ export function createClayPalette(trackMat, trackTex) {
 
   return { clay, clayBump };
 }
+
+/**
+ * 產生精緻六角雪花晶體貼圖（供聖誕慶祝特效加強雪花使用）
+ */
+export function createSnowflakeCrystalTexture(size = 128) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size * 0.5;
+  const cy = size * 0.5;
+  const r = size * 0.42;
+
+  ctx.clearRect(0, 0, size, size);
+
+  // 柔和外光暈
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.12);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+  glow.addColorStop(0.45, 'rgba(218, 238, 255, 0.35)');
+  glow.addColorStop(1, 'rgba(218, 238, 255, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, size, size);
+
+  // 繪製對稱六角雪晶枝條
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.lineCap = 'round';
+
+  for (let i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI) / 3);
+    ctx.lineWidth = size * 0.036;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -r);
+    ctx.stroke();
+
+    // 兩組 V 字分支
+    ctx.lineWidth = size * 0.024;
+    [0.44, 0.72].forEach((ratio, idx) => {
+      const y = -r * ratio;
+      const bLen = r * (idx === 0 ? 0.28 : 0.2);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(-bLen * 0.72, y - bLen * 0.68);
+      ctx.moveTo(0, y);
+      ctx.lineTo(bLen * 0.72, y - bLen * 0.68);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.075, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * 產生板橋車站紙黏土感立體站牌貼圖（零外部圖檔）
+ */
+export function createStationSignTexture(title = '板橋車站', subtitle = 'BANQIAO STATION') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 176;
+  const ctx = canvas.getContext('2d');
+
+  // 溫潤深靛藍招牌底板
+  ctx.fillStyle = '#2a3854';
+  ctx.fillRect(0, 0, 512, 176);
+
+  // 奶油白邊框
+  ctx.strokeStyle = '#f3ece0';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 496, 160);
+
+  // 雙鐵識別色帶（高鐵橘＋台鐵金藍）
+  ctx.fillStyle = '#e0734a';
+  ctx.fillRect(22, 22, 232, 12);
+  ctx.fillStyle = '#5c85bd';
+  ctx.fillRect(258, 22, 232, 12);
+
+  // 主站名
+  ctx.fillStyle = '#fff9ee';
+  ctx.font = 'bold 64px "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 256, 86);
+
+  // 英文副標
+  ctx.fillStyle = '#e8c674';
+  ctx.font = '600 22px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText(subtitle, 256, 140);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * 將慶祝文字採樣為 3D 煙火粒子座標點（供 Merry X'mas 與 HAPPY NEW YEAR 煙火使用）
+ */
+export function sampleFireworkTextPoints(lines, options = {}) {
+  const width = options.canvasWidth || 640;
+  const lineHeight = options.lineHeight || 96;
+  const height = Math.max(160, lines.length * lineHeight + 56);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const fontSize = options.fontSize || (lines.length > 1 ? 74 : 84);
+  ctx.font = `900 ${fontSize}px Georgia, "Times New Roman", "PingFang TC", serif`;
+
+  const startY = (height - (lines.length - 1) * lineHeight) * 0.5;
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, width * 0.5, startY + idx * lineHeight);
+  });
+
+  const imgData = ctx.getImageData(0, 0, width, height).data;
+  const step = options.step || 5;
+  const worldWidth = options.worldWidth || 10.2;
+  const scale = worldWidth / width;
+  const points = [];
+
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const alpha = imgData[(y * width + x) * 4 + 3];
+      if (alpha > 110) {
+        points.push({
+          x: (x - width * 0.5) * scale + (Math.random() - 0.5) * 0.06,
+          y: (height * 0.5 - y) * scale + (Math.random() - 0.5) * 0.06,
+          z: (Math.random() - 0.5) * 0.18
+        });
+      }
+    }
+  }
+  return points;
+}

@@ -6,7 +6,7 @@ export class AudioEngine {
     this.cueGain = null;
 
     this.muted = Boolean(initialState.muted);
-    this.mode = initialState.mode === 'playful' ? 'playful' : 'formal';
+    this.mode = 'playful';
     this.unlocked = false;
     this.isRunning = false;
     this.loopTimer = null;
@@ -197,6 +197,104 @@ export class AudioEngine {
         gain.connect(this.cueGain);
         osc.start(t0);
         osc.stop(t0 + 0.7);
+      });
+    } else if (cue === 'light-toggle') {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.06);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(this.cueGain);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    } else if (cue === 'train-chime') {
+      [523.25, 659.25].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t0 = now + idx * 0.12;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.22, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+        osc.connect(gain);
+        gain.connect(this.cueGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.26);
+      });
+    } else if (cue === 'countdown-tick') {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.14);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.32, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(gain);
+      gain.connect(this.cueGain);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    } else if (cue === 'firework-boom') {
+      // 柔和濾波白噪音模擬煙火綻放聲＋高頻閃爍清脆音
+      const bufferSize = Math.floor(this.ctx.sampleRate * 0.42);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.8);
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(920, now);
+      filter.frequency.exponentialRampToValueAtTime(220, now + 0.4);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.38, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.cueGain);
+      src.start(now);
+    } else if (cue === 'celebration-fanfare') {
+      const chord = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+      chord.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t0 = now + idx * 0.065;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.24, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.58);
+        osc.connect(gain);
+        gain.connect(this.cueGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.62);
+      });
+    } else if (cue === 'star-tap' || cue === 'star-open' || cue === 'envelope-arrive') {
+      const notes = cue === 'star-tap' ? [1174.66] : cue === 'star-open' ? [987.77, 1318.51, 1567.98] : [659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t0 = now + idx * 0.07;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.22, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38);
+        osc.connect(gain);
+        gain.connect(this.cueGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.42);
       });
     } else {
       const osc = this.ctx.createOscillator();

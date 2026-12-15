@@ -16,7 +16,7 @@
 cd christmas-card-3d
 /Library/Frameworks/Python.framework/Versions/3.15/bin/python3 -m http.server 8080 --bind 127.0.0.1
 ```
-開啟 `http://127.0.0.1:8080/` 即可預覽；於網址加上 `?admin=1`、連點左上角標題 5 下或按下 `Alt + Shift + A` 可開啟參數後台（預設通行碼為 `admin123`，部署前請務必替換）。
+開啟 `http://127.0.0.1:8080/` 即可預覽；連點聖誕樹頂端星星 2 下（或網址加上 `?admin=1`／按下 `Alt + Shift + A`）可直接開啟小鎮後台，調整祝福卡片內容、高鐵車廂數與行駛方向、降雪與燈光設定。
 
 ## 替換後台通行碼雜湊
 

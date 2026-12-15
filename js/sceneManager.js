@@ -9,7 +9,7 @@ export class SceneManager {
   constructor(canvas, initialState = {}) {
     this.canvas = canvas;
     this.state = {
-      mode: initialState.mode || 'formal',
+      mode: 'playful',
       theme: initialState.theme || 'editorial',
       config: initialState.config || {}
     };
@@ -44,12 +44,9 @@ export class SceneManager {
     this.startLoop();
   }
 
-  getModeCameraDistance(mode) {
+  getModeCameraDistance() {
     const sceneCfg = this.state.config?.scene || {};
-    const baseDist =
-      mode === 'playful'
-        ? Number(sceneCfg.playfulCameraDistance ?? 19.5)
-        : Number(sceneCfg.formalCameraDistance ?? 22.0);
+    const baseDist = Number(sceneCfg.cameraDistance ?? sceneCfg.playfulCameraDistance ?? 19.5);
     const width = Math.max(this.canvas?.clientWidth || window.innerWidth || 1, 1);
     const height = Math.max(this.canvas?.clientHeight || window.innerHeight || 1, 1);
     const aspect = width / height;
@@ -58,19 +55,14 @@ export class SceneManager {
     return baseDist * aspectScale;
   }
 
-  getModeBgHex(mode) {
+  getModeBgHex() {
     const override = this.state.config?.themeCustomOverride || {};
-    if (this.state.theme === 'handcraft' && override.bgCanvas) {
-      return override.bgCanvas;
-    }
-    return mode === 'playful' ? '#233452' : '#1b2944';
+    return override.bgCanvas || '#233452';
   }
 
-  getModeLightScale(mode) {
+  getModeLightScale() {
     const sceneCfg = this.state.config?.scene || {};
-    return mode === 'playful'
-      ? Number(sceneCfg.playfulBrightness ?? 1.06)
-      : Number(sceneCfg.formalBrightness ?? 0.94);
+    return Number(sceneCfg.brightness ?? sceneCfg.playfulBrightness ?? 1.06);
   }
 
   init() {
@@ -126,7 +118,13 @@ export class SceneManager {
 
     this.setupLights();
     this.setupStarfield();
-    this.townRig = buildTown(this.scene, { mode: this.state.mode });
+    this.townRig = buildTown(this.scene, {
+      mode: 'playful',
+      train: this.state.config?.train,
+      defaultLightsOn: this.state.config?.scene?.defaultLightsOn,
+      treeBlinkMode: this.state.config?.scene?.treeBlinkMode,
+      taipei101BlinkMode: this.state.config?.scene?.taipei101BlinkMode
+    });
     this.applyModeTargets(true);
   }
 
@@ -283,10 +281,21 @@ export class SceneManager {
   };
 
   handleStateChanged = (e) => {
-    const { mode, theme, config } = e.detail || {};
-    if (mode) this.state.mode = mode;
+    const { theme, config } = e.detail || {};
+    this.state.mode = 'playful';
     if (theme) this.state.theme = theme;
-    if (config) this.state.config = config;
+    if (config) {
+      this.state.config = config;
+      if (config.train) {
+        this.townRig?.setTrainConfig?.(config.train);
+      }
+      if (config.scene?.treeBlinkMode) {
+        this.townRig?.setTreeBlinkMode?.(config.scene.treeBlinkMode);
+      }
+      if (config.scene?.taipei101BlinkMode) {
+        this.townRig?.setTaipei101BlinkMode?.(config.scene.taipei101BlinkMode);
+      }
+    }
     this.applyModeTargets(false);
   };
 

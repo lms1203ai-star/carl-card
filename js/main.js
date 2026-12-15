@@ -1,5 +1,5 @@
 // 透過動態 import 載入各功能模組，確保任一 3D 或 vendor 模組中斷時仍可顯示診斷遮罩並保留卡片介面
-const STORAGE_KEY = 'winter_town_card_config_v1';
+const STORAGE_KEY = 'winter_town_card_config_v2';
 const DEFAULT_CONFIG_URL = './assets/config.default.json';
 
 async function loadModuleWithTag(label, specifier) {
@@ -23,85 +23,94 @@ function formatErrorMessage(err) {
 }
 
 const FALLBACK_CONFIG = {
-  schemaVersion: '1.0.0',
-  defaultMode: 'formal',
+  schemaVersion: '1.4.0',
+  brandTitle: 'Winter Town Card',
+  defaultMode: 'playful',
   defaultTheme: 'editorial',
   defaultMuted: false,
-  adminPasscodeHash: '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9',
   themeCustomOverride: {
-    bgCanvas: '#1b2944',
-    accentPrimary: '#e2c07d',
+    bgCanvas: '#233452',
+    accentPrimary: '#d97757',
     cardMaxWidth: '520px'
   },
+  train: {
+    carCount: 4,
+    direction: 'cw',
+    speed: 0.34
+  },
+  celebration: {
+    mode: 'christmas'
+  },
   scene: {
-    formalCameraDistance: 22.0,
+    cameraDistance: 19.5,
     playfulCameraDistance: 19.5,
-    formalBrightness: 0.94,
+    brightness: 1.06,
     playfulBrightness: 1.06,
-    snowIntensity: 0.75
+    autoSnow: false,
+    snowIntensity: 0.9,
+    snowDuration: 10,
+    defaultLightsOn: true,
+    treeBlinkMode: 'twinkle',
+    taipei101BlinkMode: 'chase'
   },
-  cards: {
-    formal: {
-      tag: 'FORMAL GREETING',
-      title: '歲末致謝與新年祝賀',
-      subtitle: '致 跨領域團隊夥伴與先進',
-      message: '感謝過去一年在臨床照護、研究推進與團隊協作上的投入與支持。願新的一年穩健前行、平安順心。'
-    },
-    playful: {
-      tag: 'WINTER TOWN',
-      title: '板橋冬夜小鎮捎來祝福',
-      subtitle: '祝 旅途順遂、笑聲常伴',
-      message: '刷動雲朵迎來初雪，雙鐵交會的燈火照亮歸途。點選樹梢禮物與雪橇，把金色魔法帶回家。'
-    }
-  },
-  hotspots: {
-    station: {
-      title: '雙鐵交會月台剪影',
-      message: '無論是跨院會診或返鄉列車，每一次準點抵達都承載著同行者的信任。'
-    },
-    tree: {
-      title: '常青樹下的驚喜',
-      message: '輕觸樹冠掉落的小禮物，收藏一份不設限的節慶心意。'
-    },
-    windows: {
-      title: '暖窗微光',
-      message: '窗內燈火提醒我們在忙碌節奏中保留喘息與溫度。'
-    },
-    gifts: {
-      title: '節慶禮盒',
-      message: '願拆開的每一份祝福，都化為來年可實踐的希望。'
-    },
-    santa: {
-      title: '雪橇與金色魔法',
-      message: '麋鹿雪橇劃過冬夜天際，為新的一年灑下溫暖與靈感。'
-    }
+  card: {
+    tag: 'WINTER TOWN',
+    title: '板橋冬夜小鎮捎來祝福',
+    subtitle: '致 並肩同行的夥伴與摯友',
+    message: '刷動雲朵迎來初雪，橘白高鐵繞行台北 101 與板橋車站。拆開廣場上的紙黏土禮物盒、點亮小屋與路燈，跟著聖誕老公公把金色魔法與新年好運帶回家。',
+    promptOnSantaFinish: true
   }
 };
 
 function validateAndMergeConfig(raw) {
   if (!raw || typeof raw !== 'object') return structuredClone(FALLBACK_CONFIG);
-  const mode = raw.defaultMode === 'playful' ? 'playful' : 'formal';
   const theme = raw.defaultTheme === 'handcraft' ? 'handcraft' : 'editorial';
+  const legacyCard = raw.cards?.playful || {};
+  const rawCard = raw.card || legacyCard || {};
+
+  const carCount = Math.min(Math.max(Math.round(Number(raw.train?.carCount ?? FALLBACK_CONFIG.train.carCount)), 2), 6);
+  const direction = raw.train?.direction === 'ccw' ? 'ccw' : 'cw';
+  const speed = Math.min(Math.max(Number(raw.train?.speed ?? FALLBACK_CONFIG.train.speed), 0.1), 0.9);
+  const cameraDistance = Math.min(
+    Math.max(Number(raw.scene?.cameraDistance ?? raw.scene?.playfulCameraDistance ?? FALLBACK_CONFIG.scene.cameraDistance), 12),
+    34
+  );
+
   return {
     ...structuredClone(FALLBACK_CONFIG),
     ...raw,
-    defaultMode: mode,
+    brandTitle: typeof raw.brandTitle === 'string' && raw.brandTitle.trim() ? raw.brandTitle.trim() : FALLBACK_CONFIG.brandTitle,
+    defaultMode: 'playful',
     defaultTheme: theme,
+    defaultMuted: Boolean(raw.defaultMuted),
     themeCustomOverride: {
       ...FALLBACK_CONFIG.themeCustomOverride,
       ...(raw.themeCustomOverride || {})
     },
+    train: { carCount, direction, speed },
+    celebration: {
+      mode: raw.celebration?.mode === 'newyear' ? 'newyear' : 'christmas'
+    },
     scene: {
       ...FALLBACK_CONFIG.scene,
-      ...(raw.scene || {})
+      ...(raw.scene || {}),
+      cameraDistance,
+      playfulCameraDistance: cameraDistance,
+      autoSnow: Boolean(raw.scene?.autoSnow ?? FALLBACK_CONFIG.scene.autoSnow),
+      snowIntensity: Math.min(Math.max(Number(raw.scene?.snowIntensity ?? FALLBACK_CONFIG.scene.snowIntensity), 0.2), 1.5),
+      snowDuration: Math.min(Math.max(Number(raw.scene?.snowDuration ?? FALLBACK_CONFIG.scene.snowDuration), 4), 30),
+      defaultLightsOn: raw.scene?.defaultLightsOn !== false,
+      treeBlinkMode: ['twinkle', 'chase', 'pulse', 'party'].includes(raw.scene?.treeBlinkMode)
+        ? raw.scene.treeBlinkMode
+        : FALLBACK_CONFIG.scene.treeBlinkMode,
+      taipei101BlinkMode: ['twinkle', 'chase', 'pulse', 'party'].includes(raw.scene?.taipei101BlinkMode)
+        ? raw.scene.taipei101BlinkMode
+        : FALLBACK_CONFIG.scene.taipei101BlinkMode
     },
-    cards: {
-      formal: { ...FALLBACK_CONFIG.cards.formal, ...(raw.cards?.formal || {}) },
-      playful: { ...FALLBACK_CONFIG.cards.playful, ...(raw.cards?.playful || {}) }
-    },
-    hotspots: {
-      ...FALLBACK_CONFIG.hotspots,
-      ...(raw.hotspots || {})
+    card: {
+      ...FALLBACK_CONFIG.card,
+      ...rawCard,
+      promptOnSantaFinish: rawCard.promptOnSantaFinish !== false
     }
   };
 }
@@ -124,25 +133,20 @@ async function loadConfig() {
   }
 }
 
-async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 class CardApp {
   constructor() {
     this.config = structuredClone(FALLBACK_CONFIG);
     this.state = {
-      mode: 'formal',
+      mode: 'playful',
       theme: 'editorial',
-      muted: false,
-      brandTapCount: 0
+      muted: false
     };
     this.els = {};
     this.modules = {};
     this.sceneManager = null;
     this.weatherSystem = null;
     this.santaFlightSystem = null;
+    this.celebrationSystem = null;
     this.interaction = null;
     this.audioEngine = null;
     this.adminPanel = null;
@@ -151,10 +155,11 @@ class CardApp {
   cacheElements() {
     const ids = [
       'webgl-canvas', 'brand-trigger', 'brand-title',
-      'btn-mode-formal', 'btn-mode-playful', 'btn-theme-toggle',
-      'btn-replay-tour', 'btn-mute-toggle', 'btn-open-card',
+      'btn-theme-toggle', 'btn-replay-tour', 'btn-mute-toggle', 'btn-celebrate',
+      'countdown-overlay', 'countdown-number',
       'status-hint', 'card-modal', 'btn-close-modal',
       'modal-tag', 'modal-heading', 'modal-subtitle', 'modal-message',
+      'envelope-prompt-modal', 'btn-close-envelope', 'btn-accept-envelope', 'btn-decline-envelope',
       'context-lost-overlay', 'btn-restore-context',
       'startup-error-overlay', 'startup-error-module', 'startup-error-detail',
       'btn-close-startup-error', 'btn-dismiss-startup-error', 'btn-reload-app'
@@ -224,33 +229,84 @@ class CardApp {
   }
 
   applyVisualState() {
-    const isFormal = this.state.mode === 'formal';
-    document.body.classList.toggle('mode-formal', isFormal);
-    document.body.classList.toggle('mode-playful', !isFormal);
+    document.body.classList.remove('mode-formal');
+    document.body.classList.add('mode-playful');
     document.body.classList.toggle('theme-handcraft', this.state.theme === 'handcraft');
     document.body.classList.toggle('theme-editorial', this.state.theme === 'editorial');
 
-    this.els['btn-mode-formal']?.classList.toggle('is-active', isFormal);
-    this.els['btn-mode-playful']?.classList.toggle('is-active', !isFormal);
+    if (this.els['brand-title']) {
+      this.els['brand-title'].textContent = this.config.brandTitle || 'Winter Town Card';
+    }
+
+    if (this.els['btn-celebrate']) {
+      const isNewYear = this.config.celebration?.mode === 'newyear';
+      this.els['btn-celebrate'].textContent = '開啟節慶祝效果';
+      this.els['btn-celebrate'].title = isNewYear
+        ? '目前模式：跨年版（54321 倒數＋煙火）'
+        : '目前模式：聖誕節版（雪花＋Merry X\'mas 煙火）';
+    }
 
     this.els['btn-mute-toggle']?.classList.toggle('is-muted', this.state.muted);
     this.els['btn-mute-toggle']?.setAttribute('aria-pressed', String(this.state.muted));
 
     const override = this.config.themeCustomOverride || {};
     document.documentElement.style.setProperty('--card-max-width', override.cardMaxWidth || '520px');
-    if (this.state.theme === 'handcraft' && override.accentPrimary) {
+    if (override.accentPrimary) {
       document.documentElement.style.setProperty('--accent-primary', override.accentPrimary);
-    } else {
-      document.documentElement.style.removeProperty('--accent-primary');
+    }
+    if (override.bgCanvas) {
+      document.documentElement.style.setProperty('--bg-canvas', override.bgCanvas);
     }
 
     this.dispatch('card:state-changed', { ...this.state, config: this.config });
   }
 
+  updateCountdownOverlay(label) {
+    const overlay = this.els['countdown-overlay'];
+    const numEl = this.els['countdown-number'];
+    if (!overlay || !numEl) return;
+    if (!label) {
+      overlay.hidden = true;
+      return;
+    }
+    numEl.textContent = label;
+    // 重新觸發彈跳動畫
+    numEl.style.animation = 'none';
+    void numEl.offsetWidth;
+    numEl.style.animation = '';
+    overlay.hidden = false;
+  }
+
+  openEnvelopePrompt() {
+    if (!this.els['envelope-prompt-modal']) return;
+    if (this.els['card-modal']) {
+      this.els['card-modal'].hidden = true;
+    }
+    this.els['envelope-prompt-modal'].hidden = false;
+    this.dispatch('audio:cue', { cue: 'envelope-arrive' });
+  }
+
+  closeEnvelopePrompt(restoreSleigh = false) {
+    if (this.els['envelope-prompt-modal']) {
+      this.els['envelope-prompt-modal'].hidden = true;
+    }
+    if (restoreSleigh) {
+      this.santaFlightSystem?.restoreSleigh?.();
+    }
+  }
+
+  closeCardModal() {
+    if (this.els['card-modal']) {
+      this.els['card-modal'].hidden = true;
+    }
+    this.santaFlightSystem?.restoreSleigh?.();
+  }
+
   openCardModal(payload) {
-    const card = payload || this.config.cards[this.state.mode];
+    const card = payload || this.config.card;
     if (!card || !this.els['card-modal']) return;
-    this.els['modal-tag'].textContent = card.tag || this.state.mode.toUpperCase();
+    this.closeEnvelopePrompt(false);
+    this.els['modal-tag'].textContent = card.tag || 'WINTER TOWN';
     this.els['modal-heading'].textContent = card.title || '';
     this.els['modal-subtitle'].textContent = card.subtitle || '';
     this.els['modal-message'].textContent = card.message || '';
@@ -258,20 +314,39 @@ class CardApp {
   }
 
   attachSubsystems() {
-    const { WeatherSystem, SantaFlightSystem, InteractionController } = this.modules;
-    if (!this.sceneManager?.scene || !WeatherSystem || !SantaFlightSystem || !InteractionController) return;
+    const { WeatherSystem, SantaFlightSystem, CelebrationSystem, InteractionController } = this.modules;
+    if (!this.sceneManager?.scene || !WeatherSystem || !SantaFlightSystem || !CelebrationSystem || !InteractionController) return;
     this.weatherSystem?.dispose();
     this.santaFlightSystem?.dispose();
+    this.celebrationSystem?.dispose();
     this.interaction?.dispose();
 
     const anchors = this.sceneManager.getAnchors();
     this.weatherSystem = new WeatherSystem(this.sceneManager.scene, anchors, {
-      snowIntensity: this.config.scene?.snowIntensity
+      autoSnow: this.config.scene?.autoSnow,
+      snowIntensity: this.config.scene?.snowIntensity,
+      snowDuration: this.config.scene?.snowDuration
     });
     this.santaFlightSystem = new SantaFlightSystem(
       this.sceneManager.scene,
-      anchors.santaSleighGroup
+      anchors.santaSleighGroup,
+      {
+        getCamera: () => this.sceneManager?.camera,
+        onFlightComplete: () => {
+          if (this.config.card?.promptOnSantaFinish !== false) {
+            this.openEnvelopePrompt();
+          } else {
+            window.setTimeout(() => this.santaFlightSystem?.restoreSleigh?.(), 1500);
+          }
+        }
+      }
     );
+    this.celebrationSystem = new CelebrationSystem(this.sceneManager.scene, {
+      getCamera: () => this.sceneManager?.camera,
+      weatherSystem: this.weatherSystem,
+      anchors,
+      onCountdownUpdate: (label) => this.updateCountdownOverlay(label)
+    });
     this.interaction = new InteractionController(
       this.els['webgl-canvas'],
       this.sceneManager,
@@ -285,12 +360,12 @@ class CardApp {
         prevTownUpdate?.(elapsed, dt, mode);
         this.weatherSystem?.update(elapsed, dt);
         this.santaFlightSystem?.update(elapsed, dt);
+        this.celebrationSystem?.update(elapsed, dt);
       };
     }
   }
 
   async mountRuntimeSystems() {
-    // 先載入非 3D 模組，確保即使 WebGL 或 vendor 失敗，賀卡與後台仍可運作
     try {
       const [audioMod, adminMod] = await Promise.all([
         loadModuleWithTag('./js/audioEngine.js', './audioEngine.js'),
@@ -301,28 +376,49 @@ class CardApp {
 
       this.audioEngine = new this.modules.AudioEngine({
         muted: this.state.muted,
-        mode: this.state.mode
+        mode: 'playful'
       });
 
       this.adminPanel = new this.modules.AdminPanel({
         storageKey: STORAGE_KEY,
-        sha256Hex,
         getConfig: () => this.config,
-        getState: () => this.state,
         onConfigChange: (rawCfg) => {
+          const prevLights = this.config.scene?.defaultLightsOn;
           this.config = validateAndMergeConfig(rawCfg);
-          this.state.mode = this.config.defaultMode;
           this.state.theme = this.config.defaultTheme;
           this.state.muted = Boolean(this.config.defaultMuted);
+          if (this.config.scene?.defaultLightsOn !== prevLights) {
+            this.sceneManager?.townRig?.setAllLights?.(this.config.scene.defaultLightsOn);
+          }
           this.applyVisualState();
         },
         onResetConfig: () => {
           localStorage.removeItem(STORAGE_KEY);
           this.config = structuredClone(FALLBACK_CONFIG);
-          this.state.mode = this.config.defaultMode;
           this.state.theme = this.config.defaultTheme;
           this.state.muted = Boolean(this.config.defaultMuted);
+          this.sceneManager?.townRig?.setAllLights?.(this.config.scene.defaultLightsOn);
+          this.sceneManager?.townRig?.resetAllGifts?.();
           this.applyVisualState();
+        },
+        onSetAllLights: (isLit) => {
+          this.sceneManager?.townRig?.setAllLights?.(isLit);
+        },
+        onResetAllGifts: () => {
+          this.sceneManager?.townRig?.resetAllGifts?.();
+        },
+        onPreviewEnvelope: () => {
+          this.openEnvelopePrompt();
+        },
+        onPreviewCelebration: (mode) => {
+          const targetMode = mode || this.config.celebration?.mode || 'christmas';
+          if (this.celebrationSystem?.trigger(targetMode)) {
+            if (targetMode === 'newyear') {
+              this.sceneManager?.townRig?.triggerTaipei101Show?.(11.5);
+            } else {
+              this.sceneManager?.townRig?.shakeTree?.();
+            }
+          }
         }
       });
     } catch (err) {
@@ -332,21 +428,22 @@ class CardApp {
       });
     }
 
-    // 依序檢查本機 vendor (three / OrbitControls) 與 3D 場景模組，便於精準回報失敗模組
     try {
       await loadModuleWithTag('three (./vendor/three.module.js)', 'three');
       await loadModuleWithTag('OrbitControls (./vendor/OrbitControls.js)', 'three/addons/controls/OrbitControls.js');
 
-      const [sceneMod, weatherMod, santaMod, interactionMod] = await Promise.all([
+      const [sceneMod, weatherMod, santaMod, celebrationMod, interactionMod] = await Promise.all([
         loadModuleWithTag('./js/sceneManager.js', './sceneManager.js'),
         loadModuleWithTag('./js/weatherSystem.js', './weatherSystem.js'),
         loadModuleWithTag('./js/santaFlight.js', './santaFlight.js'),
+        loadModuleWithTag('./js/celebrationSystem.js', './celebrationSystem.js'),
         loadModuleWithTag('./js/interaction.js', './interaction.js')
       ]);
 
       this.modules.SceneManager = sceneMod.SceneManager;
       this.modules.WeatherSystem = weatherMod.WeatherSystem;
       this.modules.SantaFlightSystem = santaMod.SantaFlightSystem;
+      this.modules.CelebrationSystem = celebrationMod.CelebrationSystem;
       this.modules.InteractionController = interactionMod.InteractionController;
     } catch (err) {
       this.showStartupError({
@@ -360,7 +457,7 @@ class CardApp {
     try {
       const canvas = this.els['webgl-canvas'];
       this.sceneManager = new this.modules.SceneManager(canvas, {
-        mode: this.state.mode,
+        mode: 'playful',
         theme: this.state.theme,
         config: this.config
       });
@@ -375,16 +472,6 @@ class CardApp {
   }
 
   bindEvents() {
-    this.els['btn-mode-formal']?.addEventListener('click', () => {
-      this.state.mode = 'formal';
-      this.applyVisualState();
-    });
-
-    this.els['btn-mode-playful']?.addEventListener('click', () => {
-      this.state.mode = 'playful';
-      this.applyVisualState();
-    });
-
     this.els['btn-theme-toggle']?.addEventListener('click', () => {
       this.state.theme = this.state.theme === 'editorial' ? 'handcraft' : 'editorial';
       this.applyVisualState();
@@ -399,25 +486,44 @@ class CardApp {
       this.dispatch('scene:replay-tour');
     });
 
-    this.els['btn-open-card']?.addEventListener('click', () => {
-      this.openCardModal();
+    this.els['btn-celebrate']?.addEventListener('click', () => {
+      const mode = this.config.celebration?.mode || 'christmas';
+      if (this.celebrationSystem?.trigger(mode)) {
+        if (mode === 'newyear') {
+          this.sceneManager?.townRig?.triggerTaipei101Show?.(11.5);
+        } else {
+          this.sceneManager?.townRig?.shakeTree?.();
+        }
+      }
     });
 
     this.els['btn-close-modal']?.addEventListener('click', () => {
-      this.els['card-modal'].hidden = true;
+      this.closeCardModal();
     });
 
     this.els['card-modal']?.addEventListener('click', (e) => {
       if (e.target === this.els['card-modal']) {
-        this.els['card-modal'].hidden = true;
+        this.closeCardModal();
       }
     });
 
-    this.els['brand-trigger']?.addEventListener('click', () => {
-      this.state.brandTapCount += 1;
-      if (this.state.brandTapCount >= 5) {
-        this.state.brandTapCount = 0;
-        this.adminPanel?.open();
+    // 信封詢問視窗按鈕事件
+    this.els['btn-accept-envelope']?.addEventListener('click', () => {
+      this.dispatch('audio:cue', { cue: 'gift-drop' });
+      this.openCardModal();
+    });
+
+    this.els['btn-decline-envelope']?.addEventListener('click', () => {
+      this.closeEnvelopePrompt(true);
+    });
+
+    this.els['btn-close-envelope']?.addEventListener('click', () => {
+      this.closeEnvelopePrompt(true);
+    });
+
+    this.els['envelope-prompt-modal']?.addEventListener('click', (e) => {
+      if (e.target === this.els['envelope-prompt-modal']) {
+        this.closeEnvelopePrompt(true);
       }
     });
 
@@ -425,26 +531,32 @@ class CardApp {
       if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'a') {
         this.adminPanel?.open();
       }
-      if (e.key === 'Escape' && this.els['card-modal'] && !this.els['card-modal'].hidden) {
-        this.els['card-modal'].hidden = true;
+      if (e.key === 'Escape') {
+        if (this.els['envelope-prompt-modal'] && !this.els['envelope-prompt-modal'].hidden) {
+          this.closeEnvelopePrompt(true);
+        }
+        if (this.els['card-modal'] && !this.els['card-modal'].hidden) {
+          this.closeCardModal();
+        }
       }
     });
 
+    // 保留 hotspot:selected 事件契約，但不再對一般熱點彈出語錄阻擋畫面；僅頂星雙擊開啟後台
     window.addEventListener('hotspot:selected', (e) => {
-      const key = e.detail?.key;
-      const item = this.config.hotspots?.[key];
-      if (!item) return;
-      this.openCardModal({
-        tag: `SPOTLIGHT · ${String(key).toUpperCase()}`,
-        title: item.title,
-        subtitle: this.state.mode === 'formal' ? '正式祝賀版彩蛋' : '溫馨趣味版彩蛋',
-        message: item.message
-      });
+      if (e.detail?.key === 'tree-star' && e.detail?.action === 'open-admin') {
+        this.adminPanel?.open();
+      }
     });
 
     window.addEventListener('card:state-changed', (e) => {
-      const snowIntensity = e.detail?.config?.scene?.snowIntensity;
-      this.weatherSystem?.setConfigIntensity(snowIntensity);
+      const sceneCfg = e.detail?.config?.scene;
+      if (sceneCfg) {
+        this.weatherSystem?.setWeatherConfig({
+          autoSnow: sceneCfg.autoSnow,
+          snowIntensity: sceneCfg.snowIntensity,
+          snowDuration: sceneCfg.snowDuration
+        });
+      }
     });
 
     const canvas = this.els['webgl-canvas'];
@@ -484,7 +596,6 @@ class CardApp {
     this.cacheElements();
     this.bindGlobalErrorHandlers();
     this.config = await loadConfig();
-    this.state.mode = this.config.defaultMode;
     this.state.theme = this.config.defaultTheme;
     this.state.muted = Boolean(this.config.defaultMuted);
 

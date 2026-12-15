@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0B132B" />
+  <meta name="theme-color" content="#233452" />
   <title>冬季微縮聖誕小鎮｜互動式 3D 賀卡</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/style.css" />
@@ -25,27 +25,21 @@
     }
   </script>
 </head>
-<body class="mode-formal theme-editorial" data-app-version="1.2.0">
+<body class="mode-playful theme-editorial" data-app-version="1.4.2">
   <!-- 全螢幕 3D WebGL 畫布容器 -->
   <main id="scene-stage" class="scene-stage" aria-label="互動式聖誕小鎮 3D 畫布">
     <canvas id="webgl-canvas"></canvas>
 
-    <!-- 左上角極簡品牌與隱藏後台觸發區（連點 5 下或 ?admin=1 開啟） -->
+    <!-- 左上角極簡品牌與右上角工具列（後台隱藏於聖誕樹頂端星星，連點 2 下開啟） -->
     <header class="hud-top">
-      <button id="brand-trigger" class="brand-chip" type="button" aria-label="小鎮資訊與管理入口">
+      <div id="brand-trigger" class="brand-chip" aria-label="小鎮標題">
         <span class="brand-mark" aria-hidden="true"></span>
         <span id="brand-title" class="brand-title">Winter Town Card</span>
-      </button>
+      </div>
 
       <div class="hud-actions">
-        <!-- 正式祝賀版 / 溫馨趣味版 -->
-        <div class="segmented" role="group" aria-label="祝賀模式切換">
-          <button id="btn-mode-formal" class="seg-btn is-active" type="button" data-mode="formal">正式</button>
-          <button id="btn-mode-playful" class="seg-btn" type="button" data-mode="playful">趣味</button>
-        </div>
-
-        <!-- 視覺主題切換：雜誌無 Emoji / 日式手繪自訂 -->
-        <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="切換視覺主題" title="切換視覺主題">
+        <!-- 視覺主題切換：深藍夜空 / 手繪暖紙介面 -->
+        <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="切換介面風格" title="切換介面風格">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
             <rect x="3" y="4" width="18" height="16" rx="2" />
             <path d="M3 10h18M9 4v16" />
@@ -70,11 +64,16 @@
       </div>
     </header>
 
-    <!-- 底部低干擾浮標（預設僅留開啟卡片按鈕與狀態提示） -->
+    <!-- 底部低干擾浮標（點選按鈕觸發節慶祝效果：聖誕雪花＋煙火 / 跨年倒數＋煙火） -->
     <footer class="hud-bottom">
-      <p id="status-hint" class="status-hint">拖曳旋轉小鎮・刷動雲朵降雪・點擊物件探索</p>
-      <button id="btn-open-card" class="primary-pill" type="button">開啟祝賀卡</button>
+      <p id="status-hint" class="status-hint">拖曳旋轉・刷雲降雪・點樹閃燈・點禮盒拆玩具・點屋與燈開關・點雪橇送信</p>
+      <button id="btn-celebrate" class="primary-pill" type="button">開啟節慶祝效果</button>
     </footer>
+
+    <!-- 跨年倒數浮層（5→4→3→2→1，透明不遮擋背景小鎮） -->
+    <div id="countdown-overlay" class="countdown-overlay" hidden aria-live="assertive">
+      <span id="countdown-number" class="countdown-number">5</span>
+    </div>
 
     <!-- WebGL Context Loss 復原遮罩 -->
     <div id="context-lost-overlay" class="overlay-backdrop" hidden>
@@ -114,11 +113,50 @@
       </article>
     </div>
 
-    <!-- 祝賀卡／彩蛋彈窗 -->
-    <div id="card-modal" class="overlay-backdrop" hidden>
-      <article class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+    <!-- 聖誕老公公飛畢信封造型開卡詢問視窗 -->
+    <div id="envelope-prompt-modal" class="overlay-backdrop" hidden>
+      <article class="modal-card envelope-card" role="dialog" aria-modal="true" aria-labelledby="envelope-heading">
         <div class="modal-head">
-          <span id="modal-tag" class="modal-tag">FORMAL</span>
+          <span class="modal-tag">SPECIAL DELIVERY</span>
+          <button id="btn-close-envelope" class="icon-btn" type="button" aria-label="關閉信封詢問視窗">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="envelope-visual" aria-hidden="true">
+          <svg class="envelope-svg" viewBox="0 0 240 156" width="220" height="143" fill="none">
+            <!-- 信封主體 -->
+            <rect x="14" y="24" width="212" height="118" rx="14" fill="#F6EFE2" stroke="#D9C7A8" stroke-width="3" />
+            <!-- 內部卡片露邊 -->
+            <rect x="30" y="14" width="180" height="46" rx="8" fill="#FFFDF8" stroke="#E8D8BC" stroke-width="2" />
+            <!-- 信封左右摺線 -->
+            <path d="M18 32L120 96L222 32" stroke="#DECBB0" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M18 136L92 84M222 136L148 84" stroke="#E5D5BC" stroke-width="2.5" stroke-linecap="round" />
+            <!-- 上蓋摺頁 -->
+            <path d="M16 28C16 25.8 17.8 24 20 24H220C222.2 24 224 25.8 224 28L124 94C121.6 95.6 118.4 95.6 116 94L16 28Z" fill="#EFE4D1" stroke="#D6C1A0" stroke-width="2.5" stroke-linejoin="round" />
+            <!-- 紅金火漆印章 -->
+            <circle cx="120" cy="88" r="19" fill="#B83C48" stroke="#E8C674" stroke-width="3" />
+            <path d="M120 77L123.1 83.6L130.2 84.5L125 89.4L126.4 96.5L120 93L113.6 96.5L115 89.4L109.8 84.5L116.9 83.6L120 77Z" fill="#F8E3A3" />
+          </svg>
+        </div>
+
+        <h2 id="envelope-heading" class="modal-title envelope-title">收到一封冬夜祝福信件</h2>
+        <p class="modal-subtitle envelope-subtitle">聖誕老公公為您送來一張專屬祝賀卡，是否拆開信封閱讀？</p>
+
+        <div class="modal-actions envelope-actions">
+          <button id="btn-accept-envelope" class="primary-pill" type="button">拆開信封開啟卡片</button>
+          <button id="btn-decline-envelope" class="ghost-btn" type="button">稍後再看</button>
+        </div>
+      </article>
+    </div>
+
+    <!-- 祝福卡片視窗（僅由信封同意或底部按鈕開啟，不因點擊一般物件阻擋畫面） -->
+    <div id="card-modal" class="overlay-backdrop" hidden>
+      <article class="modal-card greeting-card" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+        <div class="modal-head">
+          <span id="modal-tag" class="modal-tag">WINTER TOWN</span>
           <button id="btn-close-modal" class="icon-btn" type="button" aria-label="關閉視窗">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M6 6l12 12M18 6L6 18" />
@@ -131,10 +169,10 @@
       </article>
     </div>
 
-    <!-- 隱藏參數後台（通行碼驗證後解鎖） -->
+    <!-- 隱藏參數後台（連點聖誕樹頂端星星 2 下直接開啟） -->
     <aside id="admin-drawer" class="admin-drawer" hidden aria-label="參數後台">
       <div class="admin-header">
-        <h2 class="admin-title">參數後台（JSON 本機編輯）</h2>
+        <h2 class="admin-title">小鎮後台設定</h2>
         <button id="btn-close-admin" class="icon-btn" type="button" aria-label="關閉後台">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
             <path d="M6 6l12 12M18 6L6 18" />
@@ -142,20 +180,7 @@
         </button>
       </div>
 
-      <div id="admin-auth-gate" class="admin-section">
-        <label class="field-label" for="admin-passcode">請輸入通行碼</label>
-        <div class="inline-row">
-          <input id="admin-passcode" class="text-input" type="password" autocomplete="off" placeholder="輸入通行碼" />
-          <button id="btn-unlock-admin" class="primary-pill" type="button">解鎖</button>
-        </div>
-        <p id="admin-auth-error" class="error-text" hidden>通行碼錯誤，請重試。</p>
-      </div>
-
-      <div id="admin-editor-body" class="admin-section" hidden>
-        <div class="inline-row">
-          <button id="btn-reset-config" class="ghost-btn" type="button">還原預設設定</button>
-        </div>
-      </div>
+      <div id="admin-editor-body" class="admin-section"></div>
     </aside>
   </main>
 
@@ -205,27 +230,16 @@
       }
 
       function enableFileProtocolFallbackUI() {
-        var fallbackCards = {
-          formal: {
-            tag: 'FORMAL GREETING',
-            title: '歲末致謝與新年祝賀',
-            subtitle: '致 亞東醫院心臟團隊、藥學部夥伴與先進',
-            message: '感謝過去一年在跨領域心臟照護、抗凝血門診、臨床研究與團隊協作上的投入與支持。願新的一年穩健前行、平安順心。'
-          },
-          playful: {
-            tag: 'WINTER TOWN',
-            title: '板橋冬夜小鎮捎來祝福',
-            subtitle: '致 並肩同行的夥伴與摯友',
-            message: '刷動雲朵迎來初雪，雙鐵交會的燈火照亮歸途。點選樹梢禮物與雪橇，把金色魔法與年度好運帶回家。'
-          }
+        var fallbackCard = {
+          tag: 'WINTER TOWN',
+          title: '板橋冬夜小鎮捎來祝福',
+          subtitle: '致 並肩同行的夥伴與摯友',
+          message: '刷動雲朵迎來初雪，橘白高鐵繞行小鎮。拆開廣場上的紙黏土禮物盒、點亮小屋與路燈，跟著聖誕老公公把新年好運帶回家。'
         };
 
-        var currentMode = 'formal';
         var currentTheme = 'editorial';
-        var btnFormal = document.getElementById('btn-mode-formal');
-        var btnPlayful = document.getElementById('btn-mode-playful');
         var btnTheme = document.getElementById('btn-theme-toggle');
-        var btnOpenCard = document.getElementById('btn-open-card');
+        var btnCelebrate = document.getElementById('btn-celebrate');
         var cardModal = document.getElementById('card-modal');
         var btnCloseModal = document.getElementById('btn-close-modal');
         var modalTag = document.getElementById('modal-tag');
@@ -234,48 +248,27 @@
         var modalMessage = document.getElementById('modal-message');
         var statusHint = document.getElementById('status-hint');
 
-        function syncFallbackVisual() {
-          var isFormal = currentMode === 'formal';
-          document.body.classList.toggle('mode-formal', isFormal);
-          document.body.classList.toggle('mode-playful', !isFormal);
-          document.body.classList.toggle('theme-handcraft', currentTheme === 'handcraft');
-          document.body.classList.toggle('theme-editorial', currentTheme === 'editorial');
-          if (btnFormal) btnFormal.classList.toggle('is-active', isFormal);
-          if (btnPlayful) btnPlayful.classList.toggle('is-active', !isFormal);
-        }
-
-        function openFallbackCard() {
-          if (!cardModal) return;
-          var card = fallbackCards[currentMode] || fallbackCards.formal;
-          if (modalTag) modalTag.textContent = card.tag;
-          if (modalHeading) modalHeading.textContent = card.title;
-          if (modalSubtitle) modalSubtitle.textContent = card.subtitle;
-          if (modalMessage) modalMessage.textContent = card.message;
-          cardModal.hidden = false;
-        }
-
         if (statusHint) {
           statusHint.textContent = '目前為本機檔案預覽模式（file://）・請雙擊 start-local.command 開啟完整 3D 場景';
-        }
-        if (btnFormal) {
-          btnFormal.addEventListener('click', function () {
-            currentMode = 'formal';
-            syncFallbackVisual();
-          });
-        }
-        if (btnPlayful) {
-          btnPlayful.addEventListener('click', function () {
-            currentMode = 'playful';
-            syncFallbackVisual();
-          });
         }
         if (btnTheme) {
           btnTheme.addEventListener('click', function () {
             currentTheme = currentTheme === 'editorial' ? 'handcraft' : 'editorial';
-            syncFallbackVisual();
+            document.body.classList.toggle('theme-handcraft', currentTheme === 'handcraft');
+            document.body.classList.toggle('theme-editorial', currentTheme === 'editorial');
           });
         }
-        if (btnOpenCard) btnOpenCard.addEventListener('click', openFallbackCard);
+        if (btnCelebrate) {
+          btnCelebrate.textContent = '閱讀祝賀詞';
+          btnCelebrate.addEventListener('click', function () {
+            if (!cardModal) return;
+            if (modalTag) modalTag.textContent = fallbackCard.tag;
+            if (modalHeading) modalHeading.textContent = fallbackCard.title;
+            if (modalSubtitle) modalSubtitle.textContent = fallbackCard.subtitle;
+            if (modalMessage) modalMessage.textContent = fallbackCard.message;
+            cardModal.hidden = false;
+          });
+        }
         if (btnCloseModal) {
           btnCloseModal.addEventListener('click', function () {
             if (cardModal) cardModal.hidden = true;
@@ -291,7 +284,6 @@
             cardModal.hidden = true;
           }
         });
-        syncFallbackVisual();
       }
 
       if (closeBtn) closeBtn.addEventListener('click', hideOverlay);
@@ -324,7 +316,6 @@
       };
       window.__WINTER_CARD_DIAGNOSTICS__ = api;
 
-      // 若以 file:// 直接雙擊開啟，瀏覽器必定封鎖 ES Module；立即提供明確引導並啟用文字賀卡降級模式
       if (isFileProtocol) {
         enableFileProtocolFallbackUI();
         scriptErrorReported = true;
@@ -337,7 +328,6 @@
         });
       }
 
-      // Capture 階段統一攔截 <script type="module"> 載入錯誤與啟動期執行錯誤，避免與 onerror 重複覆寫
       window.addEventListener('error', function (event) {
         var target = event && event.target;
         if (target && target !== window && target.tagName === 'SCRIPT') {

@@ -1,25 +1,23 @@
+// 小鎮後台設定面板（連點聖誕樹頂端星星 2 下免密碼直接開啟）
 export class AdminPanel {
   constructor(options = {}) {
     this.storageKey = options.storageKey || 'winter_town_card_config_v1';
     this.getConfig = options.getConfig;
-    this.getState = options.getState;
     this.onConfigChange = options.onConfigChange;
     this.onResetConfig = options.onResetConfig;
-    this.sha256Hex = options.sha256Hex;
+    this.onSetAllLights = options.onSetAllLights;
+    this.onResetAllGifts = options.onResetAllGifts;
+    this.onPreviewEnvelope = options.onPreviewEnvelope;
+    this.onPreviewCelebration = options.onPreviewCelebration;
 
     this.drawer = document.getElementById('admin-drawer');
-    this.authGate = document.getElementById('admin-auth-gate');
     this.editorBody = document.getElementById('admin-editor-body');
-    this.passcodeInput = document.getElementById('admin-passcode');
-    this.authError = document.getElementById('admin-auth-error');
-    this.unlockBtn = document.getElementById('btn-unlock-admin');
     this.closeBtn = document.getElementById('btn-close-admin');
-    this.resetBtn = document.getElementById('btn-reset-config');
 
-    this.unlocked = false;
     this.formRoot = null;
     this.fileInput = null;
     this.statusEl = null;
+    this.resetBtn = null;
 
     this.buildEditorUI();
     this.bindEvents();
@@ -28,80 +26,160 @@ export class AdminPanel {
   buildEditorUI() {
     if (!this.editorBody) return;
     this.editorBody.innerHTML = `
+      <p class="meta-note" style="margin:0 0 12px">
+        由聖誕樹頂端星星雙擊開啟。修改後點「套用並暫存」即會同步至小鎮與本機瀏覽器。
+      </p>
+
+      <div class="admin-divider">卡片內容設定</div>
+
       <div class="admin-group">
-        <label class="field-label" for="cfg-default-mode">預設模式</label>
-        <select id="cfg-default-mode" class="text-input">
-          <option value="formal">正式祝賀版</option>
-          <option value="playful">溫馨趣味版</option>
+        <label class="field-label" for="cfg-brand-title">左上角小鎮標題</label>
+        <input id="cfg-brand-title" class="text-input" type="text" />
+      </div>
+
+      <div class="admin-group">
+        <label class="field-label" for="cfg-card-tag">卡片標語（英文／短標）</label>
+        <input id="cfg-card-tag" class="text-input" type="text" />
+      </div>
+
+      <div class="admin-group">
+        <label class="field-label" for="cfg-card-title">祝福卡片標題</label>
+        <input id="cfg-card-title" class="text-input" type="text" />
+      </div>
+
+      <div class="admin-group">
+        <label class="field-label" for="cfg-card-subtitle">收件對象／副標題</label>
+        <input id="cfg-card-subtitle" class="text-input" type="text" />
+      </div>
+
+      <div class="admin-group">
+        <label class="field-label" for="cfg-card-message">祝福卡片內文</label>
+        <textarea id="cfg-card-message" class="text-input" rows="4"></textarea>
+      </div>
+
+      <div class="admin-group">
+        <label class="field-label" for="cfg-prompt-santa">聖誕老公公飛畢自動出現信封詢問</label>
+        <select id="cfg-prompt-santa" class="text-input">
+          <option value="true">開啟（飛畢後詢問拆信）</option>
+          <option value="false">關閉（不自動彈出）</option>
         </select>
       </div>
 
+      <div class="admin-divider">節慶祝效果與樹燈設定</div>
+
       <div class="admin-group">
-        <label class="field-label" for="cfg-default-theme">預設視覺主題</label>
-        <select id="cfg-default-theme" class="text-input">
-          <option value="editorial">雜誌留白（無 Emoji）</option>
-          <option value="handcraft">日式手繪扁平插畫</option>
+        <label class="field-label" for="cfg-celebration-mode">底部「開啟節慶祝效果」版本</label>
+        <select id="cfg-celebration-mode" class="text-input">
+          <option value="christmas">聖誕節版（六角雪花＋Merry X'mas 煙火）</option>
+          <option value="newyear">跨年版（54321 倒數＋HAPPY NEW YEAR 煙火）</option>
         </select>
       </div>
 
       <div class="admin-group inline-row">
         <div style="flex:1">
-          <label class="field-label" for="cfg-accent-color">主色碼（自訂覆寫）</label>
-          <input id="cfg-accent-color" class="text-input" type="color" />
+          <label class="field-label" for="cfg-tree-blink-mode">聖誕樹閃爍方式</label>
+          <select id="cfg-tree-blink-mode" class="text-input">
+            <option value="twinkle">星光隨機閃爍</option>
+            <option value="chase">螺旋跑馬燈</option>
+            <option value="pulse">柔和同步呼吸</option>
+            <option value="party">節慶繽紛交錯</option>
+          </select>
         </div>
         <div style="flex:1">
-          <label class="field-label" for="cfg-bg-color">背景色碼</label>
-          <input id="cfg-bg-color" class="text-input" type="color" />
+          <label class="field-label" for="cfg-101-blink-mode">台北 101 樓層閃爍方式</label>
+          <select id="cfg-101-blink-mode" class="text-input">
+            <option value="chase">樓層由下往上跑馬燈</option>
+            <option value="twinkle">星光隨機閃爍</option>
+            <option value="pulse">全棟同步呼吸</option>
+            <option value="party">節慶繽紛彩燈</option>
+          </select>
         </div>
       </div>
 
-      <div class="admin-group inline-row">
-        <div style="flex:1">
-          <label class="field-label" for="cfg-formal-dist">正式鏡頭距離</label>
-          <input id="cfg-formal-dist" class="text-input" type="number" step="0.5" min="9" max="36" />
-        </div>
-        <div style="flex:1">
-          <label class="field-label" for="cfg-playful-dist">趣味鏡頭距離</label>
-          <input id="cfg-playful-dist" class="text-input" type="number" step="0.5" min="9" max="36" />
-        </div>
-      </div>
+      <div class="admin-divider">高鐵列車設定</div>
 
       <div class="admin-group inline-row">
         <div style="flex:1">
-          <label class="field-label" for="cfg-snow-intensity">降雪強度 (0-1.5)</label>
-          <input id="cfg-snow-intensity" class="text-input" type="number" step="0.05" min="0" max="1.5" />
+          <label class="field-label" for="cfg-train-cars">高鐵車廂數 (2-6)</label>
+          <input id="cfg-train-cars" class="text-input" type="number" step="1" min="2" max="6" />
         </div>
         <div style="flex:1">
-          <label class="field-label" for="cfg-default-muted">預設靜音</label>
-          <select id="cfg-default-muted" class="text-input">
-            <option value="false">否（開啟氛圍）</option>
-            <option value="true">是（靜音）</option>
+          <label class="field-label" for="cfg-train-dir">行駛方向</label>
+          <select id="cfg-train-dir" class="text-input">
+            <option value="cw">順時針</option>
+            <option value="ccw">逆時針</option>
           </select>
         </div>
       </div>
 
       <div class="admin-group">
-        <label class="field-label" for="cfg-formal-title">正式版標題</label>
-        <input id="cfg-formal-title" class="text-input" type="text" />
-        <label class="field-label" for="cfg-formal-msg" style="margin-top:8px">正式版祝賀詞</label>
-        <textarea id="cfg-formal-msg" class="text-input" rows="3"></textarea>
+        <label class="field-label" for="cfg-train-speed">行駛速度 (0.1-0.9)</label>
+        <input id="cfg-train-speed" class="text-input" type="number" step="0.04" min="0.1" max="0.9" />
       </div>
 
-      <div class="admin-group">
-        <label class="field-label" for="cfg-playful-title">趣味版標題</label>
-        <input id="cfg-playful-title" class="text-input" type="text" />
-        <label class="field-label" for="cfg-playful-msg" style="margin-top:8px">趣味版祝賀詞</label>
-        <textarea id="cfg-playful-msg" class="text-input" rows="3"></textarea>
+      <div class="admin-divider">降雪、燈光與場景設定</div>
+
+      <div class="admin-group inline-row">
+        <div style="flex:1">
+          <label class="field-label" for="cfg-auto-snow">預設自動降雪</label>
+          <select id="cfg-auto-snow" class="text-input">
+            <option value="false">否（刷雲朵才開始下雪）</option>
+            <option value="true">是（常駐飄雪）</option>
+          </select>
+        </div>
+        <div style="flex:1">
+          <label class="field-label" for="cfg-snow-duration">刷雲飄雪秒數 (4-30)</label>
+          <input id="cfg-snow-duration" class="text-input" type="number" step="1" min="4" max="30" />
+        </div>
       </div>
 
-      <div class="admin-group">
-        <label class="field-label" for="cfg-station-msg">板橋雙鐵彩蛋語錄</label>
-        <textarea id="cfg-station-msg" class="text-input" rows="2"></textarea>
+      <div class="admin-group inline-row">
+        <div style="flex:1">
+          <label class="field-label" for="cfg-snow-intensity">降雪強度 (0.2-1.5)</label>
+          <input id="cfg-snow-intensity" class="text-input" type="number" step="0.05" min="0.2" max="1.5" />
+        </div>
+        <div style="flex:1">
+          <label class="field-label" for="cfg-camera-dist">鏡頭距離 (12-34)</label>
+          <input id="cfg-camera-dist" class="text-input" type="number" step="0.5" min="12" max="34" />
+        </div>
       </div>
 
-      <div class="admin-group">
-        <label class="field-label" for="cfg-new-passcode">更新通行碼（留空則維持原碼）</label>
-        <input id="cfg-new-passcode" class="text-input" type="password" autocomplete="off" placeholder="輸入新通行碼" />
+      <div class="admin-group inline-row">
+        <div style="flex:1">
+          <label class="field-label" for="cfg-default-lights">房屋與路燈預設亮燈</label>
+          <select id="cfg-default-lights" class="text-input">
+            <option value="true">全亮</option>
+            <option value="false">全暗</option>
+          </select>
+        </div>
+        <div style="flex:1">
+          <label class="field-label" for="cfg-default-muted">預設靜音</label>
+          <select id="cfg-default-muted" class="text-input">
+            <option value="false">否（開啟音效）</option>
+            <option value="true">是（靜音）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="admin-group inline-row">
+        <div style="flex:1">
+          <label class="field-label" for="cfg-accent-color">主色碼</label>
+          <input id="cfg-accent-color" class="text-input" type="color" />
+        </div>
+        <div style="flex:1">
+          <label class="field-label" for="cfg-bg-color">夜空背景色碼</label>
+          <input id="cfg-bg-color" class="text-input" type="color" />
+        </div>
+      </div>
+
+      <div class="admin-divider">即時互動控制</div>
+
+      <div class="inline-row" style="flex-wrap:wrap;margin-bottom:12px">
+        <button id="btn-lights-all-on" class="ghost-btn" type="button">房屋與路燈全開</button>
+        <button id="btn-lights-all-off" class="ghost-btn" type="button">房屋與路燈全關</button>
+        <button id="btn-rewrap-gifts" class="ghost-btn" type="button">重包全部禮盒</button>
+        <button id="btn-preview-envelope" class="ghost-btn" type="button">預覽信封開卡</button>
+        <button id="btn-preview-celebration" class="ghost-btn" type="button">預覽節慶特效</button>
       </div>
 
       <div class="inline-row" style="margin-top:14px;flex-wrap:wrap">
@@ -128,68 +206,80 @@ export class AdminPanel {
       if (el) el.value = value ?? '';
     };
 
-    setVal('cfg-default-mode', config.defaultMode || 'formal');
-    setVal('cfg-default-theme', config.defaultTheme || 'editorial');
-    setVal('cfg-accent-color', config.themeCustomOverride?.accentPrimary || '#e2c07d');
-    setVal('cfg-bg-color', config.themeCustomOverride?.bgCanvas || '#1b2944');
-    setVal('cfg-formal-dist', config.scene?.formalCameraDistance ?? 22.0);
-    setVal('cfg-playful-dist', config.scene?.playfulCameraDistance ?? 19.5);
-    setVal('cfg-snow-intensity', config.scene?.snowIntensity ?? 0.75);
+    const card = config.card || config.cards?.playful || {};
+    setVal('cfg-brand-title', config.brandTitle || 'Winter Town Card');
+    setVal('cfg-card-tag', card.tag || 'WINTER TOWN');
+    setVal('cfg-card-title', card.title || '');
+    setVal('cfg-card-subtitle', card.subtitle || '');
+    setVal('cfg-card-message', card.message || '');
+    setVal('cfg-prompt-santa', String(card.promptOnSantaFinish !== false));
+    setVal('cfg-celebration-mode', config.celebration?.mode === 'newyear' ? 'newyear' : 'christmas');
+    setVal('cfg-tree-blink-mode', config.scene?.treeBlinkMode || 'twinkle');
+    setVal('cfg-101-blink-mode', config.scene?.taipei101BlinkMode || 'chase');
+
+    setVal('cfg-train-cars', config.train?.carCount ?? 4);
+    setVal('cfg-train-dir', config.train?.direction === 'ccw' ? 'ccw' : 'cw');
+    setVal('cfg-train-speed', config.train?.speed ?? 0.34);
+
+    setVal('cfg-auto-snow', String(Boolean(config.scene?.autoSnow)));
+    setVal('cfg-snow-duration', config.scene?.snowDuration ?? 10);
+    setVal('cfg-snow-intensity', config.scene?.snowIntensity ?? 0.9);
+    setVal('cfg-camera-dist', config.scene?.cameraDistance ?? config.scene?.playfulCameraDistance ?? 19.5);
+    setVal('cfg-default-lights', String(config.scene?.defaultLightsOn !== false));
     setVal('cfg-default-muted', String(Boolean(config.defaultMuted)));
-    setVal('cfg-formal-title', config.cards?.formal?.title || '');
-    setVal('cfg-formal-msg', config.cards?.formal?.message || '');
-    setVal('cfg-playful-title', config.cards?.playful?.title || '');
-    setVal('cfg-playful-msg', config.cards?.playful?.message || '');
-    setVal('cfg-station-msg', config.hotspots?.station?.message || '');
-    setVal('cfg-new-passcode', '');
+
+    setVal('cfg-accent-color', config.themeCustomOverride?.accentPrimary || '#d97757');
+    setVal('cfg-bg-color', config.themeCustomOverride?.bgCanvas || '#233452');
   }
 
-  async collectUpdatedConfig() {
+  collectUpdatedConfig() {
     const current = structuredClone(this.getConfig?.() || {});
     const val = (id) => document.getElementById(id)?.value ?? '';
 
-    current.defaultMode = val('cfg-default-mode') === 'playful' ? 'playful' : 'formal';
-    current.defaultTheme = val('cfg-default-theme') === 'handcraft' ? 'handcraft' : 'editorial';
+    current.defaultMode = 'playful';
+    current.brandTitle = val('cfg-brand-title').trim() || 'Winter Town Card';
     current.defaultMuted = val('cfg-default-muted') === 'true';
 
     current.themeCustomOverride = {
       ...(current.themeCustomOverride || {}),
-      accentPrimary: val('cfg-accent-color') || '#e2c07d',
-      bgCanvas: val('cfg-bg-color') || '#0b132b'
+      accentPrimary: val('cfg-accent-color') || '#d97757',
+      bgCanvas: val('cfg-bg-color') || '#233452'
     };
 
+    current.train = {
+      carCount: Math.min(Math.max(Math.round(Number(val('cfg-train-cars')) || 4), 2), 6),
+      direction: val('cfg-train-dir') === 'ccw' ? 'ccw' : 'cw',
+      speed: Math.min(Math.max(Number(val('cfg-train-speed')) || 0.34, 0.1), 0.9)
+    };
+
+    current.celebration = {
+      mode: val('cfg-celebration-mode') === 'newyear' ? 'newyear' : 'christmas'
+    };
+
+    const camDist = Math.min(Math.max(Number(val('cfg-camera-dist')) || 19.5, 12), 34);
     current.scene = {
       ...(current.scene || {}),
-      formalCameraDistance: Number(val('cfg-formal-dist')) || 22.0,
-      playfulCameraDistance: Number(val('cfg-playful-dist')) || 19.5,
-      snowIntensity: Math.min(Math.max(Number(val('cfg-snow-intensity')) || 0, 0), 1.5)
+      cameraDistance: camDist,
+      playfulCameraDistance: camDist,
+      autoSnow: val('cfg-auto-snow') === 'true',
+      snowIntensity: Math.min(Math.max(Number(val('cfg-snow-intensity')) || 0.9, 0.2), 1.5),
+      snowDuration: Math.min(Math.max(Number(val('cfg-snow-duration')) || 10, 4), 30),
+      defaultLightsOn: val('cfg-default-lights') !== 'false',
+      treeBlinkMode: ['twinkle', 'chase', 'pulse', 'party'].includes(val('cfg-tree-blink-mode'))
+        ? val('cfg-tree-blink-mode')
+        : 'twinkle',
+      taipei101BlinkMode: ['twinkle', 'chase', 'pulse', 'party'].includes(val('cfg-101-blink-mode'))
+        ? val('cfg-101-blink-mode')
+        : 'chase'
     };
 
-    current.cards = {
-      formal: {
-        ...(current.cards?.formal || {}),
-        title: val('cfg-formal-title'),
-        message: val('cfg-formal-msg')
-      },
-      playful: {
-        ...(current.cards?.playful || {}),
-        title: val('cfg-playful-title'),
-        message: val('cfg-playful-msg')
-      }
+    current.card = {
+      tag: val('cfg-card-tag').trim() || 'WINTER TOWN',
+      title: val('cfg-card-title'),
+      subtitle: val('cfg-card-subtitle'),
+      message: val('cfg-card-message'),
+      promptOnSantaFinish: val('cfg-prompt-santa') !== 'false'
     };
-
-    current.hotspots = {
-      ...(current.hotspots || {}),
-      station: {
-        ...(current.hotspots?.station || {}),
-        message: val('cfg-station-msg')
-      }
-    };
-
-    const newPass = val('cfg-new-passcode').trim();
-    if (newPass && typeof this.sha256Hex === 'function') {
-      current.adminPasscodeHash = await this.sha256Hex(newPass);
-    }
 
     return current;
   }
@@ -197,13 +287,8 @@ export class AdminPanel {
   open() {
     if (!this.drawer) return;
     this.drawer.hidden = false;
-    this.authGate.hidden = this.unlocked;
-    this.editorBody.hidden = !this.unlocked;
-    if (this.unlocked) {
-      this.populateForm(this.getConfig?.());
-    } else {
-      this.passcodeInput?.focus();
-    }
+    this.populateForm(this.getConfig?.());
+    this.setStatus('');
   }
 
   close() {
@@ -232,24 +317,37 @@ export class AdminPanel {
   bindEvents() {
     this.closeBtn?.addEventListener('click', () => this.close());
 
-    this.unlockBtn?.addEventListener('click', async () => {
-      const cfg = this.getConfig?.() || {};
-      const input = this.passcodeInput?.value || '';
-      const digest = await this.sha256Hex(input);
-      if (digest === cfg.adminPasscodeHash) {
-        this.unlocked = true;
-        if (this.authError) this.authError.hidden = true;
-        this.open();
-      } else if (this.authError) {
-        this.authError.hidden = false;
-      }
-    });
-
-    document.getElementById('btn-apply-config')?.addEventListener('click', async () => {
-      const updated = await this.collectUpdatedConfig();
+    document.getElementById('btn-apply-config')?.addEventListener('click', () => {
+      const updated = this.collectUpdatedConfig();
       localStorage.setItem(this.storageKey, JSON.stringify(updated));
       this.onConfigChange?.(updated);
-      this.setStatus('已套用並寫入本機暫存。');
+      this.setStatus('已套用設定並寫入本機暫存。');
+    });
+
+    document.getElementById('btn-lights-all-on')?.addEventListener('click', () => {
+      this.onSetAllLights?.(true);
+      this.setStatus('已點亮全部房屋與路燈。');
+    });
+
+    document.getElementById('btn-lights-all-off')?.addEventListener('click', () => {
+      this.onSetAllLights?.(false);
+      this.setStatus('已關閉全部房屋與路燈。');
+    });
+
+    document.getElementById('btn-rewrap-gifts')?.addEventListener('click', () => {
+      this.onResetAllGifts?.();
+      this.setStatus('已將全部禮物盒重新包裝。');
+    });
+
+    document.getElementById('btn-preview-envelope')?.addEventListener('click', () => {
+      this.close();
+      this.onPreviewEnvelope?.();
+    });
+
+    document.getElementById('btn-preview-celebration')?.addEventListener('click', () => {
+      const mode = document.getElementById('cfg-celebration-mode')?.value === 'newyear' ? 'newyear' : 'christmas';
+      this.close();
+      this.onPreviewCelebration?.(mode);
     });
 
     document.getElementById('btn-export-json')?.addEventListener('click', () => {
@@ -266,7 +364,7 @@ export class AdminPanel {
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
-        if (!parsed || typeof parsed !== 'object' || !parsed.cards) {
+        if (!parsed || typeof parsed !== 'object') {
           throw new Error('JSON 結構不完整');
         }
         localStorage.setItem(this.storageKey, JSON.stringify(parsed));
