@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'winter-town-card-v1.0.0';
+const CACHE_VERSION = 'winter-town-card-v1.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,9 @@ const CORE_ASSETS = [
   './js/interaction.js',
   './js/audioEngine.js',
   './js/adminPanel.js',
+  // 本機 Three.js vendor 資產（供離線與 GitHub Pages 子路徑直接快取）
+  './vendor/three.module.js',
+  './vendor/OrbitControls.js',
   './assets/config.default.json',
   './assets/icons/icon-192.svg',
   './assets/icons/icon-512.svg'
@@ -44,16 +47,24 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   const isConfigFile = url.pathname.endsWith('/config.default.json');
 
-  // 設定檔採 Network-First，確保更新後不會被舊快取永久鎖死
+  // 設定檔採 Network-First，失敗回退快取，快取亦無則交由 main.js 回退 FALLBACK_CONFIG
   if (isConfigFile) {
     event.respondWith(
       fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
-          return res;
+        .then(async (res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            const cache = await caches.open(CACHE_VERSION);
+            await cache.put(req, copy);
+            return res;
+          }
+          const cached = (await caches.match(req)) || (await caches.match('./assets/config.default.json'));
+          return cached || res;
         })
-        .catch(() => caches.match(req))
+        .catch(async () => {
+          const cached = (await caches.match(req)) || (await caches.match('./assets/config.default.json'));
+          return cached || Response.error();
+        })
     );
     return;
   }
@@ -70,7 +81,7 @@ self.addEventListener('fetch', (event) => {
             }
             return res;
           })
-          .catch(() => cached);
+          .catch(() => cached || Response.error());
 
         return cached || networkFetch;
       })

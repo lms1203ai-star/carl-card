@@ -7,8 +7,25 @@
   <title>冬季微縮聖誕小鎮｜互動式 3D 賀卡</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/style.css" />
+  <!--
+    本機 Three.js vendor Import Map（支援離線與 GitHub Pages ./ 相對路徑）
+    本機資產位置：
+      ./vendor/three.module.js
+      ./vendor/OrbitControls.js
+    無本機檔時之 CDN 備援參考（僅供開發除錯切換）：
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/controls/OrbitControls.js": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js"
+  -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js"
+      }
+    }
+  </script>
 </head>
-<body class="mode-formal theme-editorial" data-app-version="1.0.0">
+<body class="mode-formal theme-editorial" data-app-version="1.1.0">
   <!-- 全螢幕 3D WebGL 畫布容器 -->
   <main id="scene-stage" class="scene-stage" aria-label="互動式聖誕小鎮 3D 畫布">
     <canvas id="webgl-canvas"></canvas>
@@ -68,6 +85,35 @@
       </div>
     </div>
 
+    <!-- 啟動診斷與錯誤復原遮罩（模組中斷 / WebGL 初始化失敗 / 未攔截錯誤） -->
+    <div id="startup-error-overlay" class="overlay-backdrop overlay-diagnostic" hidden>
+      <article class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="startup-error-title">
+        <div class="modal-head">
+          <span id="startup-error-tag" class="modal-tag">STARTUP DIAGNOSTICS</span>
+          <button id="btn-close-startup-error" class="icon-btn" type="button" aria-label="關閉診斷視窗">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <h2 id="startup-error-title" class="modal-title">場景模組啟動異常</h2>
+        <p id="startup-error-summary" class="modal-subtitle">
+          偵測到模組載入或 WebGL 初始化中斷，因此畫面可能僅顯示深藍底色。您可關閉此視窗繼續瀏覽祝賀文字，或點選重新載入嘗試恢復 3D 場景。
+        </p>
+        <div class="diagnostic-box">
+          <p class="diagnostic-row">
+            <span class="diagnostic-label">失敗模組：</span>
+            <code id="startup-error-module">尚未判定</code>
+          </p>
+          <pre id="startup-error-detail" class="diagnostic-code"></pre>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-reload-app" class="primary-pill" type="button">重新載入</button>
+          <button id="btn-dismiss-startup-error" class="ghost-btn" type="button">關閉診斷視窗</button>
+        </div>
+      </article>
+    </div>
+
     <!-- 祝賀卡／彩蛋彈窗 -->
     <div id="card-modal" class="overlay-backdrop" hidden>
       <article class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
@@ -113,6 +159,110 @@
     </aside>
   </main>
 
-  <script type="module" src="./js/main.js"></script>
+  <!-- 啟動前全域錯誤捕捉：確保在 ES Module 圖譜解析失敗、main.js 尚未執行前仍可顯示診斷遮罩 -->
+  <script>
+    (function () {
+      var overlay = document.getElementById('startup-error-overlay');
+      var moduleEl = document.getElementById('startup-error-module');
+      var detailEl = document.getElementById('startup-error-detail');
+      var closeBtn = document.getElementById('btn-close-startup-error');
+      var dismissBtn = document.getElementById('btn-dismiss-startup-error');
+      var reloadBtn = document.getElementById('btn-reload-app');
+
+      function normalizeErrorText(err) {
+        if (!err) return '未知錯誤';
+        if (typeof err === 'string') return err;
+        var msg = err.message || String(err);
+        if (err.stack && err.stack.indexOf(msg) !== -1) {
+          return err.stack.split('\n').slice(0, 4).join('\n');
+        }
+        return msg;
+      }
+
+      function hideOverlay() {
+        if (overlay) overlay.hidden = true;
+      }
+
+      function reportStartupError(info) {
+        if (!overlay) return;
+        var payload = info || {};
+        var mod = payload.module || '未知模組';
+        var lines = [];
+        if (payload.message) lines.push(payload.message);
+        if (window.location.protocol === 'file:') {
+          lines.push('提示：目前以 file:// 開啟，ES Module 需透過本機 HTTP 伺服器或 GitHub Pages 執行。');
+        }
+        if (payload.hint) lines.push(payload.hint);
+
+        if (moduleEl) moduleEl.textContent = mod;
+        if (detailEl) detailEl.textContent = lines.join('\n') || '請開啟瀏覽器開發者主控台檢視完整錯誤堆疊。';
+        overlay.hidden = false;
+      }
+
+      if (closeBtn) closeBtn.addEventListener('click', hideOverlay);
+      if (dismissBtn) dismissBtn.addEventListener('click', hideOverlay);
+      if (reloadBtn) reloadBtn.addEventListener('click', function () {
+        window.location.reload();
+      });
+      if (overlay) {
+        overlay.addEventListener('click', function (e) {
+          if (e.target === overlay) hideOverlay();
+        });
+      }
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && overlay && !overlay.hidden) {
+          hideOverlay();
+        }
+      });
+
+      var api = {
+        booted: false,
+        mainHandlersBound: false,
+        report: reportStartupError,
+        hide: hideOverlay,
+        markBooted: function () {
+          api.booted = true;
+        },
+        markMainHandlersBound: function () {
+          api.mainHandlersBound = true;
+        }
+      };
+      window.__WINTER_CARD_DIAGNOSTICS__ = api;
+
+      // Capture 階段可同時攔截 <script type="module"> 載入錯誤與啟動期執行錯誤
+      window.addEventListener('error', function (event) {
+        var target = event && event.target;
+        if (target && target !== window && target.tagName === 'SCRIPT') {
+          var scriptSrc = target.getAttribute('src') || target.src || './js/main.js';
+          reportStartupError({
+            module: scriptSrc,
+            message: '模組腳本載入或解析中斷（可能因 ./vendor/ 資產缺失、路徑錯誤或網路封鎖）。',
+            hint: '請確認 ./vendor/three.module.js 與 ./vendor/OrbitControls.js 已就定位，且透過 HTTP(S) 伺服器開啟。'
+          });
+          return;
+        }
+        if (api.mainHandlersBound) return;
+        reportStartupError({
+          module: (event && event.filename) ? event.filename : '啟動期腳本',
+          message: normalizeErrorText((event && event.error) || (event && event.message))
+        });
+      }, true);
+
+      window.addEventListener('unhandledrejection', function (event) {
+        if (api.mainHandlersBound) return;
+        var reason = event && event.reason;
+        reportStartupError({
+          module: (reason && reason.__failedModule) || '非同步啟動流程 (Promise)',
+          message: normalizeErrorText(reason)
+        });
+      });
+    })();
+  </script>
+  <script
+    id="app-entry-script"
+    type="module"
+    src="./js/main.js"
+    onerror="window.__WINTER_CARD_DIAGNOSTICS__ && window.__WINTER_CARD_DIAGNOSTICS__.report({ module: './js/main.js', message: '主模組 ./js/main.js 載入失敗，請確認本機伺服器狀態與檔案路徑。' })"
+  ></script>
 </body>
 </html>

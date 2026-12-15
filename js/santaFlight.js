@@ -1,4 +1,5 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+// 透過 index.html 的 Import Map 對應至本機 ./vendor/three.module.js
+import * as THREE from 'three';
 
 export class SantaFlightSystem {
   constructor(scene, sleighGroup) {

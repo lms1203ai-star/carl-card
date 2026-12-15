@@ -328,3 +328,49 @@ body {
   color: var(--text-muted);
   line-height: 1.6;
 }
+
+.overlay-diagnostic {
+  z-index: 50;
+}
+
+.diagnostic-box {
+  margin: 12px 0 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--surface-border);
+  background: rgba(2, 6, 23, 0.36);
+}
+
+body.theme-handcraft .diagnostic-box {
+  background: rgba(31, 41, 51, 0.08);
+}
+
+.diagnostic-row {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.diagnostic-label {
+  color: var(--text-muted);
+}
+
+.diagnostic-code {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}

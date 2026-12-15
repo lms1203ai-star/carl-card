@@ -1,5 +1,7 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js';
+// 透過 index.html 的 Import Map 對應至本機 ./vendor/three.module.js 與 ./vendor/OrbitControls.js
+// 若環境尚未放置本機 vendor 檔，請參考 README.md 下載說明或於 index.html Import Map 切換 CDN 備援
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildTown } from './townBuilder.js';
 
 export class SceneManager {
@@ -64,6 +66,10 @@ export class SceneManager {
     this.disposeSceneResources();
     this.isContextLost = false;
 
+    if (!this.canvas) {
+      throw new Error('找不到 #webgl-canvas 畫布節點，無法初始化 3D 場景。');
+    }
+
     this.scene = new THREE.Scene();
     this.targetBgColor.set(this.getModeBgHex(this.state.mode));
     this.scene.background = this.targetBgColor.clone();
@@ -76,12 +82,16 @@ export class SceneManager {
     const dist = this.getModeCameraDistance(this.state.mode);
     this.camera.position.set(dist * 0.72, dist * 0.46, dist * 0.72);
 
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: false
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: false
+      });
+    } catch (err) {
+      throw new Error(`WebGL 繪圖核心初始化失敗：${err?.message || err}`);
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height, false);
     this.renderer.shadowMap.enabled = true;
@@ -285,12 +295,20 @@ export class SceneManager {
       this.controls = null;
     }
     if (this.scene) {
+      const disposeMaterial = (mat) => {
+        if (!mat) return;
+        const textureKeys = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'aoMap', 'bumpMap'];
+        for (const key of textureKeys) {
+          mat[key]?.dispose?.();
+        }
+        mat.dispose?.();
+      };
       this.scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
         if (Array.isArray(obj.material)) {
-          obj.material.forEach((m) => m?.dispose?.());
+          obj.material.forEach(disposeMaterial);
         } else if (obj.material) {
-          obj.material.dispose?.();
+          disposeMaterial(obj.material);
         }
       });
       this.scene = null;

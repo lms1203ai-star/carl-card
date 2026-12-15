@@ -1,12 +1,26 @@
-import { SceneManager } from './sceneManager.js';
-import { WeatherSystem } from './weatherSystem.js';
-import { SantaFlightSystem } from './santaFlight.js';
-import { InteractionController } from './interaction.js';
-import { AudioEngine } from './audioEngine.js';
-import { AdminPanel } from './adminPanel.js';
-
+// 透過動態 import 載入各功能模組，確保任一 3D 或 vendor 模組中斷時仍可顯示診斷遮罩並保留卡片介面
 const STORAGE_KEY = 'winter_town_card_config_v1';
 const DEFAULT_CONFIG_URL = './assets/config.default.json';
+
+async function loadModuleWithTag(label, specifier) {
+  try {
+    return await import(specifier);
+  } catch (err) {
+    const wrapped = err instanceof Error ? err : new Error(String(err));
+    wrapped.__failedModule = label;
+    throw wrapped;
+  }
+}
+
+function formatErrorMessage(err) {
+  if (!err) return '未知錯誤';
+  if (typeof err === 'string') return err;
+  const msg = err.message || String(err);
+  if (err.stack && err.stack.includes(msg)) {
+    return err.stack.split('\n').slice(0, 4).join('\n');
+  }
+  return msg;
+}
 
 const FALLBACK_CONFIG = {
   schemaVersion: '1.0.0',
@@ -125,6 +139,7 @@ class CardApp {
       brandTapCount: 0
     };
     this.els = {};
+    this.modules = {};
     this.sceneManager = null;
     this.weatherSystem = null;
     this.santaFlightSystem = null;
@@ -140,11 +155,68 @@ class CardApp {
       'btn-replay-tour', 'btn-mute-toggle', 'btn-open-card',
       'status-hint', 'card-modal', 'btn-close-modal',
       'modal-tag', 'modal-heading', 'modal-subtitle', 'modal-message',
-      'context-lost-overlay', 'btn-restore-context'
+      'context-lost-overlay', 'btn-restore-context',
+      'startup-error-overlay', 'startup-error-module', 'startup-error-detail',
+      'btn-close-startup-error', 'btn-dismiss-startup-error', 'btn-reload-app'
     ];
     for (const id of ids) {
       this.els[id] = document.getElementById(id);
     }
+  }
+
+  showStartupError({ module = '未知模組', error, hint = '' } = {}) {
+    const message = formatErrorMessage(error);
+    console.error(`[Diagnostics] 模組異常 (${module})：`, error || message);
+
+    if (window.__WINTER_CARD_DIAGNOSTICS__?.report) {
+      window.__WINTER_CARD_DIAGNOSTICS__.report({ module, message, hint });
+      return;
+    }
+
+    const overlay = this.els['startup-error-overlay'];
+    if (!overlay) return;
+    if (this.els['startup-error-module']) {
+      this.els['startup-error-module'].textContent = module;
+    }
+    if (this.els['startup-error-detail']) {
+      this.els['startup-error-detail'].textContent = hint ? `${message}\n${hint}` : message;
+    }
+    overlay.hidden = false;
+  }
+
+  bindGlobalErrorHandlers() {
+    const diagnostics = window.__WINTER_CARD_DIAGNOSTICS__;
+    if (diagnostics?.markMainHandlersBound) {
+      diagnostics.markMainHandlersBound();
+    } else {
+      const hideOverlay = () => {
+        if (this.els['startup-error-overlay']) {
+          this.els['startup-error-overlay'].hidden = true;
+        }
+      };
+      this.els['btn-close-startup-error']?.addEventListener('click', hideOverlay);
+      this.els['btn-dismiss-startup-error']?.addEventListener('click', hideOverlay);
+      this.els['btn-reload-app']?.addEventListener('click', () => window.location.reload());
+      this.els['startup-error-overlay']?.addEventListener('click', (e) => {
+        if (e.target === this.els['startup-error-overlay']) hideOverlay();
+      });
+    }
+
+    window.addEventListener('error', (event) => {
+      if (event.target && event.target !== window) return;
+      this.showStartupError({
+        module: event.filename || './js/main.js（執行階段錯誤）',
+        error: event.error || event.message
+      });
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      const reason = event.reason;
+      this.showStartupError({
+        module: reason?.__failedModule || './js/main.js（未處理 Promise 錯誤）',
+        error: reason
+      });
+    });
   }
 
   dispatch(name, detail = {}) {
@@ -186,7 +258,8 @@ class CardApp {
   }
 
   attachSubsystems() {
-    if (!this.sceneManager?.scene) return;
+    const { WeatherSystem, SantaFlightSystem, InteractionController } = this.modules;
+    if (!this.sceneManager?.scene || !WeatherSystem || !SantaFlightSystem || !InteractionController) return;
     this.weatherSystem?.dispose();
     this.santaFlightSystem?.dispose();
     this.interaction?.dispose();
@@ -216,41 +289,89 @@ class CardApp {
     }
   }
 
-  mountRuntimeSystems() {
-    const canvas = this.els['webgl-canvas'];
-    this.sceneManager = new SceneManager(canvas, {
-      mode: this.state.mode,
-      theme: this.state.theme,
-      config: this.config
-    });
-    this.attachSubsystems();
+  async mountRuntimeSystems() {
+    // 先載入非 3D 模組，確保即使 WebGL 或 vendor 失敗，賀卡與後台仍可運作
+    try {
+      const [audioMod, adminMod] = await Promise.all([
+        loadModuleWithTag('./js/audioEngine.js', './audioEngine.js'),
+        loadModuleWithTag('./js/adminPanel.js', './adminPanel.js')
+      ]);
+      this.modules.AudioEngine = audioMod.AudioEngine;
+      this.modules.AdminPanel = adminMod.AdminPanel;
 
-    this.audioEngine = new AudioEngine({
-      muted: this.state.muted,
-      mode: this.state.mode
-    });
+      this.audioEngine = new this.modules.AudioEngine({
+        muted: this.state.muted,
+        mode: this.state.mode
+      });
 
-    this.adminPanel = new AdminPanel({
-      storageKey: STORAGE_KEY,
-      sha256Hex,
-      getConfig: () => this.config,
-      getState: () => this.state,
-      onConfigChange: (rawCfg) => {
-        this.config = validateAndMergeConfig(rawCfg);
-        this.state.mode = this.config.defaultMode;
-        this.state.theme = this.config.defaultTheme;
-        this.state.muted = Boolean(this.config.defaultMuted);
-        this.applyVisualState();
-      },
-      onResetConfig: () => {
-        localStorage.removeItem(STORAGE_KEY);
-        this.config = structuredClone(FALLBACK_CONFIG);
-        this.state.mode = this.config.defaultMode;
-        this.state.theme = this.config.defaultTheme;
-        this.state.muted = Boolean(this.config.defaultMuted);
-        this.applyVisualState();
-      }
-    });
+      this.adminPanel = new this.modules.AdminPanel({
+        storageKey: STORAGE_KEY,
+        sha256Hex,
+        getConfig: () => this.config,
+        getState: () => this.state,
+        onConfigChange: (rawCfg) => {
+          this.config = validateAndMergeConfig(rawCfg);
+          this.state.mode = this.config.defaultMode;
+          this.state.theme = this.config.defaultTheme;
+          this.state.muted = Boolean(this.config.defaultMuted);
+          this.applyVisualState();
+        },
+        onResetConfig: () => {
+          localStorage.removeItem(STORAGE_KEY);
+          this.config = structuredClone(FALLBACK_CONFIG);
+          this.state.mode = this.config.defaultMode;
+          this.state.theme = this.config.defaultTheme;
+          this.state.muted = Boolean(this.config.defaultMuted);
+          this.applyVisualState();
+        }
+      });
+    } catch (err) {
+      this.showStartupError({
+        module: err?.__failedModule || './js/audioEngine.js / ./js/adminPanel.js',
+        error: err
+      });
+    }
+
+    // 依序檢查本機 vendor (three / OrbitControls) 與 3D 場景模組，便於精準回報失敗模組
+    try {
+      await loadModuleWithTag('three (./vendor/three.module.js)', 'three');
+      await loadModuleWithTag('OrbitControls (./vendor/OrbitControls.js)', 'three/addons/controls/OrbitControls.js');
+
+      const [sceneMod, weatherMod, santaMod, interactionMod] = await Promise.all([
+        loadModuleWithTag('./js/sceneManager.js', './sceneManager.js'),
+        loadModuleWithTag('./js/weatherSystem.js', './weatherSystem.js'),
+        loadModuleWithTag('./js/santaFlight.js', './santaFlight.js'),
+        loadModuleWithTag('./js/interaction.js', './interaction.js')
+      ]);
+
+      this.modules.SceneManager = sceneMod.SceneManager;
+      this.modules.WeatherSystem = weatherMod.WeatherSystem;
+      this.modules.SantaFlightSystem = santaMod.SantaFlightSystem;
+      this.modules.InteractionController = interactionMod.InteractionController;
+    } catch (err) {
+      this.showStartupError({
+        module: err?.__failedModule || '3D 模組載入',
+        error: err,
+        hint: '請確認 ./vendor/three.module.js 與 ./vendor/OrbitControls.js 已放置且可由本機伺服器讀取。'
+      });
+      return;
+    }
+
+    try {
+      const canvas = this.els['webgl-canvas'];
+      this.sceneManager = new this.modules.SceneManager(canvas, {
+        mode: this.state.mode,
+        theme: this.state.theme,
+        config: this.config
+      });
+      this.attachSubsystems();
+    } catch (err) {
+      this.showStartupError({
+        module: './js/sceneManager.js（WebGL 初始化）',
+        error: err,
+        hint: '請確認瀏覽器已啟用硬體加速與 WebGL 支援。'
+      });
+    }
   }
 
   bindEvents() {
@@ -361,6 +482,7 @@ class CardApp {
 
   async init() {
     this.cacheElements();
+    this.bindGlobalErrorHandlers();
     this.config = await loadConfig();
     this.state.mode = this.config.defaultMode;
     this.state.theme = this.config.defaultTheme;
@@ -368,15 +490,22 @@ class CardApp {
 
     this.bindEvents();
     this.applyVisualState();
-    this.mountRuntimeSystems();
+    await this.mountRuntimeSystems();
     this.registerServiceWorker();
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('admin') === '1') {
       this.adminPanel?.open();
     }
+
+    window.__WINTER_CARD_DIAGNOSTICS__?.markBooted?.();
   }
 }
 
 const app = new CardApp();
-app.init();
+app.init().catch((err) => {
+  app.showStartupError({
+    module: './js/main.js（初始化流程）',
+    error: err
+  });
+});

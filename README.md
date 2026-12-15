@@ -16,6 +16,25 @@ cd christmas-card-3d
 /Library/Frameworks/Python.framework/Versions/3.15/bin/python3 -c 'import json, hashlib, getpass; p = getpass.getpass("輸入新後台通行碼: "); h = hashlib.sha256(p.encode("utf-8")).hexdigest(); path = "assets/config.default.json"; cfg = json.load(open(path, encoding="utf-8")); cfg["adminPasscodeHash"] = h; json.dump(cfg, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)'
 ```
 
+## 本機 Three.js Vendor 資產放置與下載說明
+
+本專案透過 `index.html` 內的 `<script type="importmap">` 將 `three` 與 `three/addons/controls/OrbitControls.js` 對應至本機 `./vendor/` 路徑（同時讓 `OrbitControls.js` 內部的 `from 'three'` 正確解析，避免因缺少 Import Map 或 CDN 中斷導致深藍畫布）。
+
+請確認以下兩個檔案位於 `christmas-card-3d/vendor/` 目錄下：
+- `./vendor/three.module.js`（Three.js `0.169.0`）
+- `./vendor/OrbitControls.js`（Three.js `0.169.0`）
+
+若需重新下載或更新上述本機 vendor 檔案，可於 `christmas-card-3d/` 目錄執行：
+
+```bash
+mkdir -p vendor
+curl -fsSL "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" -o vendor/three.module.js
+curl -fsSL "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js" -o vendor/OrbitControls.js
+```
+
+若僅在無本機檔案的開發環境測試，可依 `index.html` 內註解暫時將 Import Map 切換為 jsDelivr CDN 備援位址，但正式上線建議保留本機 `./vendor/` 檔案以維持完整離線 PWA 能力。
+
 ## GitHub Pages 部署注意事項
-1. 將 `christmas-card-3d/` 內所有檔案推送至儲存庫根目錄（保留 `.nojekyll`）。
-2. 每次修改 `assets/config.default.json` 或 JavaScript 模組後，請同步遞增 `sw.js` 內的 `CACHE_VERSION`。
+1. 將 `christmas-card-3d/` 內所有檔案推送至儲存庫根目錄（保留 `.nojekyll` 與 `vendor/` 目錄）。
+2. 每次修改 `assets/config.default.json`、`vendor/` 或 JavaScript 模組後，請同步遞增 `sw.js` 內的 `CACHE_VERSION`。
+3. 部署前請確認已使用上方指令替換 `assets/config.default.json` 內的 `adminPasscodeHash`。
