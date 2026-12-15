@@ -25,7 +25,7 @@
     }
   </script>
 </head>
-<body class="mode-formal theme-editorial" data-app-version="1.1.0">
+<body class="mode-formal theme-editorial" data-app-version="1.2.0">
   <!-- 全螢幕 3D WebGL 畫布容器 -->
   <main id="scene-stage" class="scene-stage" aria-label="互動式聖誕小鎮 3D 畫布">
     <canvas id="webgl-canvas"></canvas>
@@ -159,15 +159,20 @@
     </aside>
   </main>
 
-  <!-- 啟動前全域錯誤捕捉：確保在 ES Module 圖譜解析失敗、main.js 尚未執行前仍可顯示診斷遮罩 -->
+  <!-- 啟動前全域錯誤捕捉：確保在 ES Module 圖譜解析失敗或 file:// 開啟時仍可顯示診斷遮罩與基礎讀卡功能 -->
   <script>
     (function () {
       var overlay = document.getElementById('startup-error-overlay');
+      var tagEl = document.getElementById('startup-error-tag');
+      var titleEl = document.getElementById('startup-error-title');
+      var summaryEl = document.getElementById('startup-error-summary');
       var moduleEl = document.getElementById('startup-error-module');
       var detailEl = document.getElementById('startup-error-detail');
       var closeBtn = document.getElementById('btn-close-startup-error');
       var dismissBtn = document.getElementById('btn-dismiss-startup-error');
       var reloadBtn = document.getElementById('btn-reload-app');
+      var isFileProtocol = window.location.protocol === 'file:';
+      var scriptErrorReported = false;
 
       function normalizeErrorText(err) {
         if (!err) return '未知錯誤';
@@ -189,14 +194,104 @@
         var mod = payload.module || '未知模組';
         var lines = [];
         if (payload.message) lines.push(payload.message);
-        if (window.location.protocol === 'file:') {
-          lines.push('提示：目前以 file:// 開啟，ES Module 需透過本機 HTTP 伺服器或 GitHub Pages 執行。');
-        }
         if (payload.hint) lines.push(payload.hint);
 
+        if (tagEl && payload.tag) tagEl.textContent = payload.tag;
+        if (titleEl && payload.title) titleEl.textContent = payload.title;
+        if (summaryEl && payload.summary) summaryEl.textContent = payload.summary;
         if (moduleEl) moduleEl.textContent = mod;
         if (detailEl) detailEl.textContent = lines.join('\n') || '請開啟瀏覽器開發者主控台檢視完整錯誤堆疊。';
         overlay.hidden = false;
+      }
+
+      function enableFileProtocolFallbackUI() {
+        var fallbackCards = {
+          formal: {
+            tag: 'FORMAL GREETING',
+            title: '歲末致謝與新年祝賀',
+            subtitle: '致 亞東醫院心臟團隊、藥學部夥伴與先進',
+            message: '感謝過去一年在跨領域心臟照護、抗凝血門診、臨床研究與團隊協作上的投入與支持。願新的一年穩健前行、平安順心。'
+          },
+          playful: {
+            tag: 'WINTER TOWN',
+            title: '板橋冬夜小鎮捎來祝福',
+            subtitle: '致 並肩同行的夥伴與摯友',
+            message: '刷動雲朵迎來初雪，雙鐵交會的燈火照亮歸途。點選樹梢禮物與雪橇，把金色魔法與年度好運帶回家。'
+          }
+        };
+
+        var currentMode = 'formal';
+        var currentTheme = 'editorial';
+        var btnFormal = document.getElementById('btn-mode-formal');
+        var btnPlayful = document.getElementById('btn-mode-playful');
+        var btnTheme = document.getElementById('btn-theme-toggle');
+        var btnOpenCard = document.getElementById('btn-open-card');
+        var cardModal = document.getElementById('card-modal');
+        var btnCloseModal = document.getElementById('btn-close-modal');
+        var modalTag = document.getElementById('modal-tag');
+        var modalHeading = document.getElementById('modal-heading');
+        var modalSubtitle = document.getElementById('modal-subtitle');
+        var modalMessage = document.getElementById('modal-message');
+        var statusHint = document.getElementById('status-hint');
+
+        function syncFallbackVisual() {
+          var isFormal = currentMode === 'formal';
+          document.body.classList.toggle('mode-formal', isFormal);
+          document.body.classList.toggle('mode-playful', !isFormal);
+          document.body.classList.toggle('theme-handcraft', currentTheme === 'handcraft');
+          document.body.classList.toggle('theme-editorial', currentTheme === 'editorial');
+          if (btnFormal) btnFormal.classList.toggle('is-active', isFormal);
+          if (btnPlayful) btnPlayful.classList.toggle('is-active', !isFormal);
+        }
+
+        function openFallbackCard() {
+          if (!cardModal) return;
+          var card = fallbackCards[currentMode] || fallbackCards.formal;
+          if (modalTag) modalTag.textContent = card.tag;
+          if (modalHeading) modalHeading.textContent = card.title;
+          if (modalSubtitle) modalSubtitle.textContent = card.subtitle;
+          if (modalMessage) modalMessage.textContent = card.message;
+          cardModal.hidden = false;
+        }
+
+        if (statusHint) {
+          statusHint.textContent = '目前為本機檔案預覽模式（file://）・請雙擊 start-local.command 開啟完整 3D 場景';
+        }
+        if (btnFormal) {
+          btnFormal.addEventListener('click', function () {
+            currentMode = 'formal';
+            syncFallbackVisual();
+          });
+        }
+        if (btnPlayful) {
+          btnPlayful.addEventListener('click', function () {
+            currentMode = 'playful';
+            syncFallbackVisual();
+          });
+        }
+        if (btnTheme) {
+          btnTheme.addEventListener('click', function () {
+            currentTheme = currentTheme === 'editorial' ? 'handcraft' : 'editorial';
+            syncFallbackVisual();
+          });
+        }
+        if (btnOpenCard) btnOpenCard.addEventListener('click', openFallbackCard);
+        if (btnCloseModal) {
+          btnCloseModal.addEventListener('click', function () {
+            if (cardModal) cardModal.hidden = true;
+          });
+        }
+        if (cardModal) {
+          cardModal.addEventListener('click', function (e) {
+            if (e.target === cardModal) cardModal.hidden = true;
+          });
+        }
+        window.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && cardModal && !cardModal.hidden) {
+            cardModal.hidden = true;
+          }
+        });
+        syncFallbackVisual();
       }
 
       if (closeBtn) closeBtn.addEventListener('click', hideOverlay);
@@ -229,19 +324,34 @@
       };
       window.__WINTER_CARD_DIAGNOSTICS__ = api;
 
-      // Capture 階段可同時攔截 <script type="module"> 載入錯誤與啟動期執行錯誤
+      // 若以 file:// 直接雙擊開啟，瀏覽器必定封鎖 ES Module；立即提供明確引導並啟用文字賀卡降級模式
+      if (isFileProtocol) {
+        enableFileProtocolFallbackUI();
+        scriptErrorReported = true;
+        reportStartupError({
+          tag: 'LOCAL FILE NOTICE',
+          title: '請透過本機伺服器開啟完整 3D 場景',
+          summary: '偵測到您目前直接雙擊本機 HTML 檔（file://）開啟。瀏覽器安全規範會禁止此模式載入 3D 模組與離線快取；關閉本視窗後仍可先閱讀祝賀卡文字。',
+          module: 'file:// 協定限制（瀏覽器阻擋 ES Module：./js/main.js）',
+          message: '建議開啟方式：\n1. macOS：直接雙擊專案資料夾內的 start-local.command（自動啟動本機伺服器並開啟瀏覽器）。\n2. 終端機：執行 python3 -m http.server 8080，再開啟 http://127.0.0.1:8080/。\n3. 線上版：部署至 GitHub Pages 後以 HTTPS 網址開啟。'
+        });
+      }
+
+      // Capture 階段統一攔截 <script type="module"> 載入錯誤與啟動期執行錯誤，避免與 onerror 重複覆寫
       window.addEventListener('error', function (event) {
         var target = event && event.target;
         if (target && target !== window && target.tagName === 'SCRIPT') {
+          if (scriptErrorReported) return;
+          scriptErrorReported = true;
           var scriptSrc = target.getAttribute('src') || target.src || './js/main.js';
           reportStartupError({
             module: scriptSrc,
-            message: '模組腳本載入或解析中斷（可能因 ./vendor/ 資產缺失、路徑錯誤或網路封鎖）。',
-            hint: '請確認 ./vendor/three.module.js 與 ./vendor/OrbitControls.js 已就定位，且透過 HTTP(S) 伺服器開啟。'
+            message: '模組腳本載入或解析中斷（可能因 ./vendor/ 資產缺失、路徑錯誤或伺服器未正確回應）。',
+            hint: '請確認 ./vendor/three.module.js 與 ./vendor/OrbitControls.js 已就定位，且透過本機 HTTP 伺服器（start-local.command）或 GitHub Pages 開啟。'
           });
           return;
         }
-        if (api.mainHandlersBound) return;
+        if (api.mainHandlersBound || isFileProtocol) return;
         reportStartupError({
           module: (event && event.filename) ? event.filename : '啟動期腳本',
           message: normalizeErrorText((event && event.error) || (event && event.message))
@@ -249,7 +359,7 @@
       }, true);
 
       window.addEventListener('unhandledrejection', function (event) {
-        if (api.mainHandlersBound) return;
+        if (api.mainHandlersBound || isFileProtocol) return;
         var reason = event && event.reason;
         reportStartupError({
           module: (reason && reason.__failedModule) || '非同步啟動流程 (Promise)',
@@ -258,11 +368,6 @@
       });
     })();
   </script>
-  <script
-    id="app-entry-script"
-    type="module"
-    src="./js/main.js"
-    onerror="window.__WINTER_CARD_DIAGNOSTICS__ && window.__WINTER_CARD_DIAGNOSTICS__.report({ module: './js/main.js', message: '主模組 ./js/main.js 載入失敗，請確認本機伺服器狀態與檔案路徑。' })"
-  ></script>
+  <script id="app-entry-script" type="module" src="./js/main.js"></script>
 </body>
 </html>

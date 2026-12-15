@@ -58,11 +58,11 @@ export class AdminPanel {
       <div class="admin-group inline-row">
         <div style="flex:1">
           <label class="field-label" for="cfg-formal-dist">正式鏡頭距離</label>
-          <input id="cfg-formal-dist" class="text-input" type="number" step="0.5" min="7" max="24" />
+          <input id="cfg-formal-dist" class="text-input" type="number" step="0.5" min="9" max="36" />
         </div>
         <div style="flex:1">
           <label class="field-label" for="cfg-playful-dist">趣味鏡頭距離</label>
-          <input id="cfg-playful-dist" class="text-input" type="number" step="0.5" min="7" max="24" />
+          <input id="cfg-playful-dist" class="text-input" type="number" step="0.5" min="9" max="36" />
         </div>
       </div>
 
@@ -131,9 +131,9 @@ export class AdminPanel {
     setVal('cfg-default-mode', config.defaultMode || 'formal');
     setVal('cfg-default-theme', config.defaultTheme || 'editorial');
     setVal('cfg-accent-color', config.themeCustomOverride?.accentPrimary || '#e2c07d');
-    setVal('cfg-bg-color', config.themeCustomOverride?.bgCanvas || '#0b132b');
-    setVal('cfg-formal-dist', config.scene?.formalCameraDistance ?? 14.5);
-    setVal('cfg-playful-dist', config.scene?.playfulCameraDistance ?? 11.2);
+    setVal('cfg-bg-color', config.themeCustomOverride?.bgCanvas || '#1b2944');
+    setVal('cfg-formal-dist', config.scene?.formalCameraDistance ?? 22.0);
+    setVal('cfg-playful-dist', config.scene?.playfulCameraDistance ?? 19.5);
     setVal('cfg-snow-intensity', config.scene?.snowIntensity ?? 0.75);
     setVal('cfg-default-muted', String(Boolean(config.defaultMuted)));
     setVal('cfg-formal-title', config.cards?.formal?.title || '');
@@ -160,8 +160,8 @@ export class AdminPanel {
 
     current.scene = {
       ...(current.scene || {}),
-      formalCameraDistance: Number(val('cfg-formal-dist')) || 14.5,
-      playfulCameraDistance: Number(val('cfg-playful-dist')) || 11.2,
+      formalCameraDistance: Number(val('cfg-formal-dist')) || 22.0,
+      playfulCameraDistance: Number(val('cfg-playful-dist')) || 19.5,
       snowIntensity: Math.min(Math.max(Number(val('cfg-snow-intensity')) || 0, 0), 1.5)
     };
 

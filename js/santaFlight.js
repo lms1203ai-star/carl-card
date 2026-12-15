@@ -1,5 +1,6 @@
 // 透過 index.html 的 Import Map 對應至本機 ./vendor/three.module.js
 import * as THREE from 'three';
+import { createSoftCircleTexture } from './clayMaterials.js';
 
 export class SantaFlightSystem {
   constructor(scene, sleighGroup) {
@@ -27,11 +28,19 @@ export class SantaFlightSystem {
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.sparkPositions, 3));
+    this.sparkTexture = createSoftCircleTexture(
+      'rgba(255, 245, 198, 1)',
+      'rgba(255, 209, 102, 0.65)',
+      'rgba(255, 180, 64, 0)',
+      64
+    );
     const mat = new THREE.PointsMaterial({
-      color: '#ffd166',
-      size: 0.24,
+      color: '#ffe08a',
+      map: this.sparkTexture,
+      size: 0.42,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
+      alphaTest: 0.02,
       depthWrite: false,
       blending: THREE.AdditiveBlending
     });
@@ -48,9 +57,9 @@ export class SantaFlightSystem {
     this.elapsed = 0;
 
     const p0 = this.originPos.clone();
-    const p1 = new THREE.Vector3(6.8, 6.6, -2.5);
-    const p2 = new THREE.Vector3(-5.2, 8.8, -5.8);
-    const p3 = new THREE.Vector3(-7.4, 6.9, 4.2);
+    const p1 = new THREE.Vector3(7.6, 6.9, -2.8);
+    const p2 = new THREE.Vector3(-5.8, 8.6, -6.4);
+    const p3 = new THREE.Vector3(-8.2, 6.8, 4.6);
     this.curve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
 
     window.dispatchEvent(new CustomEvent('audio:cue', { detail: { cue: 'santa-magic' } }));
@@ -119,6 +128,10 @@ export class SantaFlightSystem {
       this.sparkPoints.geometry.dispose();
       this.sparkPoints.material.dispose();
       this.sparkPoints = null;
+    }
+    if (this.sparkTexture) {
+      this.sparkTexture.dispose();
+      this.sparkTexture = null;
     }
   }
 }

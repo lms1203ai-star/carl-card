@@ -2,13 +2,21 @@
 
 零建置（Zero-build）ES Modules + Three.js + WebGL 互動式聖誕卡，支援 GitHub Pages 部署、PWA 離線快取、雙模式／雙視覺主題切換與隱藏參數後台。
 
-## 本機啟動與測試（macOS Python 3.15）
+## 本機啟動與測試（macOS）
+
+> 請勿直接雙擊 `index.html`（`file://` 協定會遭瀏覽器安全策略封鎖 ES Module 與離線快取）。
+
+### 方式一：一鍵雙擊啟動（推薦）
+直接於 Finder 雙擊專案資料夾內的 `start-local.command`，會自動啟動本機 Python HTTP 伺服器（自動選擇 `8080`–`8099` 可用埠號）並以預設瀏覽器開啟 `http://127.0.0.1:<port>/`。
+若首次雙擊出現 macOS 權限提示，可在終端機執行一次 `chmod +x start-local.command` 或於檔案按右鍵選「打開」。
+
+### 方式二：終端機手動啟動（macOS Python 3.15）
 
 ```bash
 cd christmas-card-3d
-/Library/Frameworks/Python.framework/Versions/3.15/bin/python3 -m http.server 8080
+/Library/Frameworks/Python.framework/Versions/3.15/bin/python3 -m http.server 8080 --bind 127.0.0.1
 ```
-開啟 `http://localhost:8080` 即可預覽；於網址加上 `?admin=1`、連點左上角標題 5 下或按下 `Alt + Shift + A` 可開啟參數後台（預設通行碼為 `admin123`，部署前請務必替換）。
+開啟 `http://127.0.0.1:8080/` 即可預覽；於網址加上 `?admin=1`、連點左上角標題 5 下或按下 `Alt + Shift + A` 可開啟參數後台（預設通行碼為 `admin123`，部署前請務必替換）。
 
 ## 替換後台通行碼雜湊
 

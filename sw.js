@@ -1,10 +1,11 @@
-const CACHE_VERSION = 'winter-town-card-v1.1.0';
+const CACHE_VERSION = 'winter-town-card-v1.2.0';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './css/style.css',
   './js/main.js',
+  './js/clayMaterials.js',
   './js/sceneManager.js',
   './js/townBuilder.js',
   './js/weatherSystem.js',

@@ -5,15 +5,15 @@
   "defaultMuted": false,
   "adminPasscodeHash": "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
   "themeCustomOverride": {
-    "bgCanvas": "#0b132b",
+    "bgCanvas": "#1b2944",
     "accentPrimary": "#e2c07d",
     "cardMaxWidth": "520px"
   },
   "scene": {
-    "formalCameraDistance": 14.5,
-    "playfulCameraDistance": 11.2,
-    "formalBrightness": 0.88,
-    "playfulBrightness": 1.04,
+    "formalCameraDistance": 22.0,
+    "playfulCameraDistance": 19.5,
+    "formalBrightness": 0.94,
+    "playfulBrightness": 1.06,
     "snowIntensity": 0.75
   },
   "cards": {

@@ -1,5 +1,5 @@
 :root {
-  --bg-canvas: #0b132b;
+  --bg-canvas: #1b2944;
   --surface-panel: rgba(15, 23, 42, 0.78);
   --surface-border: rgba(226, 232, 240, 0.18);
   --text-primary: #f8fafc;
@@ -15,14 +15,14 @@
 
 /* 正式祝賀版：收斂亮度、偏沉穩 */
 body.mode-formal {
-  --scene-brightness: 0.88;
+  --scene-brightness: 0.94;
 }
 
 /* 溫馨趣味版：保留完整微縮層次 */
 body.mode-playful {
-  --bg-canvas: #13283d;
+  --bg-canvas: #233452;
   --accent-primary: #d97757;
-  --scene-brightness: 1.04;
+  --scene-brightness: 1.06;
 }
 
 /* 主題 2：日式手繪扁平插畫＋自訂覆寫相容 */

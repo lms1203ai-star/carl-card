@@ -1,5 +1,6 @@
 // 透過 index.html 的 Import Map 對應至本機 ./vendor/three.module.js
 import * as THREE from 'three';
+import { createRoundedBoxGeometry, createSoftCircleTexture } from './clayMaterials.js';
 
 export class WeatherSystem {
   constructor(scene, anchors = {}, options = {}) {
@@ -9,17 +10,18 @@ export class WeatherSystem {
     this.boostTimer = 0;
     this.boostLevel = 0;
 
-    this.snowCount = 900;
+    this.snowCount = 650;
     this.snowPoints = null;
     this.snowPositions = null;
     this.snowVelocities = null;
+    this.snowTexture = null;
 
     this.droppedGifts = [];
-    this.giftGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+    this.giftGeo = createRoundedBoxGeometry(0.42, 0.38, 0.42, 0.06, 3);
     this.giftMats = [
-      new THREE.MeshStandardMaterial({ color: '#c84b31', roughness: 0.5 }),
-      new THREE.MeshStandardMaterial({ color: '#2d6a8e', roughness: 0.5 }),
-      new THREE.MeshStandardMaterial({ color: '#d4af37', roughness: 0.4 })
+      new THREE.MeshStandardMaterial({ color: '#b84b59', roughness: 0.78 }),
+      new THREE.MeshStandardMaterial({ color: '#546e9c', roughness: 0.78 }),
+      new THREE.MeshStandardMaterial({ color: '#d6b46b', roughness: 0.72 })
     ];
 
     this.initSnow();
@@ -41,11 +43,19 @@ export class WeatherSystem {
     }
 
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.snowTexture = createSoftCircleTexture(
+      'rgba(255, 255, 255, 1)',
+      'rgba(240, 246, 255, 0.7)',
+      'rgba(240, 246, 255, 0)',
+      64
+    );
     const mat = new THREE.PointsMaterial({
-      color: '#f8fafc',
-      size: 0.16,
+      color: '#f8fbff',
+      map: this.snowTexture,
+      size: 0.24,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
+      alphaTest: 0.02,
       depthWrite: false
     });
 
@@ -170,6 +180,10 @@ export class WeatherSystem {
       this.snowPoints.geometry.dispose();
       this.snowPoints.material.dispose();
       this.snowPoints = null;
+    }
+    if (this.snowTexture) {
+      this.snowTexture.dispose();
+      this.snowTexture = null;
     }
     this.droppedGifts.forEach((g) => this.scene.remove(g.mesh));
     this.droppedGifts = [];

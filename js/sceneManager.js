@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildTown } from './townBuilder.js';
+import { createSoftCircleTexture } from './clayMaterials.js';
 
 export class SceneManager {
   constructor(canvas, initialState = {}) {
@@ -21,6 +22,9 @@ export class SceneManager {
     this.ambientLight = null;
     this.keyLight = null;
     this.rimLight = null;
+    this.bounceLight = null;
+    this.starfield = null;
+    this.starTex = null;
     this.rafId = null;
     this.clock = new THREE.Clock();
     this.isContextLost = false;
@@ -42,9 +46,16 @@ export class SceneManager {
 
   getModeCameraDistance(mode) {
     const sceneCfg = this.state.config?.scene || {};
-    return mode === 'playful'
-      ? Number(sceneCfg.playfulCameraDistance ?? 11.2)
-      : Number(sceneCfg.formalCameraDistance ?? 14.5);
+    const baseDist =
+      mode === 'playful'
+        ? Number(sceneCfg.playfulCameraDistance ?? 19.5)
+        : Number(sceneCfg.formalCameraDistance ?? 22.0);
+    const width = Math.max(this.canvas?.clientWidth || window.innerWidth || 1, 1);
+    const height = Math.max(this.canvas?.clientHeight || window.innerHeight || 1, 1);
+    const aspect = width / height;
+    // 窄螢幕／直式手機自動拉遠鏡頭，確保完整圓形微縮小鎮與雲朵落於畫面中央
+    const aspectScale = aspect < 1.18 ? 1.18 / Math.max(aspect, 0.56) : 1.0;
+    return baseDist * aspectScale;
   }
 
   getModeBgHex(mode) {
@@ -52,14 +63,14 @@ export class SceneManager {
     if (this.state.theme === 'handcraft' && override.bgCanvas) {
       return override.bgCanvas;
     }
-    return mode === 'playful' ? '#13283d' : '#0b132b';
+    return mode === 'playful' ? '#233452' : '#1b2944';
   }
 
   getModeLightScale(mode) {
     const sceneCfg = this.state.config?.scene || {};
     return mode === 'playful'
-      ? Number(sceneCfg.playfulBrightness ?? 1.04)
-      : Number(sceneCfg.formalBrightness ?? 0.88);
+      ? Number(sceneCfg.playfulBrightness ?? 1.06)
+      : Number(sceneCfg.formalBrightness ?? 0.94);
   }
 
   init() {
@@ -73,14 +84,15 @@ export class SceneManager {
     this.scene = new THREE.Scene();
     this.targetBgColor.set(this.getModeBgHex(this.state.mode));
     this.scene.background = this.targetBgColor.clone();
-    this.scene.fog = new THREE.FogExp2(this.targetBgColor.getHex(), 0.022);
+    this.scene.fog = new THREE.FogExp2(this.targetBgColor.getHex(), 0.01);
 
     const width = Math.max(this.canvas.clientWidth || window.innerWidth, 1);
     const height = Math.max(this.canvas.clientHeight || window.innerHeight, 1);
 
-    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 160);
+    this.camera = new THREE.PerspectiveCamera(36, width / height, 0.2, 180);
     const dist = this.getModeCameraDistance(this.state.mode);
-    this.camera.position.set(dist * 0.72, dist * 0.46, dist * 0.72);
+    // 經典微縮模型 3/4 俯視構圖（完整展現圓形雪地小鎮與中央聖誕樹）
+    this.camera.position.set(dist * 0.14, dist * 0.56, dist * 0.82);
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -97,47 +109,92 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.08;
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.enablePan = false;
-    this.controls.minDistance = 6.5;
-    this.controls.maxDistance = 26;
-    this.controls.maxPolarAngle = Math.PI * 0.47;
-    this.controls.target.set(0, 1.4, 0);
+    this.controls.minDistance = 9.0;
+    this.controls.maxDistance = 44;
+    this.controls.maxPolarAngle = Math.PI * 0.46;
+    this.controls.target.set(0, 1.35, 0);
 
     this.controls.addEventListener('start', () => {
       this.tour.active = false;
     });
 
     this.setupLights();
+    this.setupStarfield();
     this.townRig = buildTown(this.scene, { mode: this.state.mode });
     this.applyModeTargets(true);
   }
 
+  setupStarfield() {
+    const count = 220;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const r = 34 + Math.random() * 28;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi) + 4;
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.starTex = createSoftCircleTexture(
+      'rgba(255, 252, 240, 1)',
+      'rgba(218, 232, 255, 0.55)',
+      'rgba(218, 232, 255, 0)',
+      64
+    );
+    const mat = new THREE.PointsMaterial({
+      color: '#eef4ff',
+      map: this.starTex,
+      size: 0.42,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      alphaTest: 0.02
+    });
+    this.starfield = new THREE.Points(geo, mat);
+    this.starfield.name = 'NightStarfield';
+    this.scene.add(this.starfield);
+  }
+
   setupLights() {
     const scale = this.getModeLightScale(this.state.mode);
-    this.ambientLight = new THREE.HemisphereLight('#cfe3ff', '#263248', 0.9 * scale);
+    // 柔和攝影棚漫射補光（藍紫奶油暗部，避免紙黏土陰影死黑）
+    this.ambientLight = new THREE.HemisphereLight('#eef5ff', '#5c6e94', 1.28 * scale);
     this.scene.add(this.ambientLight);
 
-    this.keyLight = new THREE.DirectionalLight('#fff2d6', 1.8 * scale);
-    this.keyLight.position.set(10, 16, 11);
+    // 柔光主燈（2048 軟陰影）
+    this.keyLight = new THREE.DirectionalLight('#fff6e8', 1.62 * scale);
+    this.keyLight.position.set(10, 19, 13);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.mapSize.set(2048, 2048);
+    this.keyLight.shadow.bias = -0.0005;
+    this.keyLight.shadow.normalBias = 0.032;
+    this.keyLight.shadow.radius = 4;
     this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 45;
-    const d = 14;
+    this.keyLight.shadow.camera.far = 52;
+    const d = 12;
     this.keyLight.shadow.camera.left = -d;
     this.keyLight.shadow.camera.right = d;
     this.keyLight.shadow.camera.top = d;
     this.keyLight.shadow.camera.bottom = -d;
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight('#7aa2e3', 0.75 * scale);
-    this.rimLight.position.set(-12, 8, -10);
+    // 冷藍輪廓光
+    this.rimLight = new THREE.DirectionalLight('#9dbaf2', 0.78 * scale);
+    this.rimLight.position.set(-13, 11, -12);
     this.scene.add(this.rimLight);
+
+    // 暖色柔光反彈補光（凸顯小屋粉彩牆面與雪地立體層次）
+    this.bounceLight = new THREE.DirectionalLight('#ffe1be', 0.36 * scale);
+    this.bounceLight.position.set(-7, 5, 11);
+    this.scene.add(this.bounceLight);
   }
 
   applyModeTargets(snap = false) {
@@ -191,13 +248,16 @@ export class SceneManager {
 
     const scale = this.targetLightIntensity;
     if (this.ambientLight) {
-      this.ambientLight.intensity = THREE.MathUtils.lerp(this.ambientLight.intensity, 0.9 * scale, lerpAlpha);
+      this.ambientLight.intensity = THREE.MathUtils.lerp(this.ambientLight.intensity, 1.28 * scale, lerpAlpha);
     }
     if (this.keyLight) {
-      this.keyLight.intensity = THREE.MathUtils.lerp(this.keyLight.intensity, 1.8 * scale, lerpAlpha);
+      this.keyLight.intensity = THREE.MathUtils.lerp(this.keyLight.intensity, 1.62 * scale, lerpAlpha);
     }
     if (this.rimLight) {
-      this.rimLight.intensity = THREE.MathUtils.lerp(this.rimLight.intensity, 0.75 * scale, lerpAlpha);
+      this.rimLight.intensity = THREE.MathUtils.lerp(this.rimLight.intensity, 0.78 * scale, lerpAlpha);
+    }
+    if (this.bounceLight) {
+      this.bounceLight.intensity = THREE.MathUtils.lerp(this.bounceLight.intensity, 0.36 * scale, lerpAlpha);
     }
 
     if (!this.tour.active && this.camera && this.controls) {
@@ -219,6 +279,7 @@ export class SceneManager {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height, false);
+    this.targetCameraDistance = this.getModeCameraDistance(this.state.mode);
   };
 
   handleStateChanged = (e) => {
@@ -294,6 +355,11 @@ export class SceneManager {
       this.controls.dispose();
       this.controls = null;
     }
+    if (this.starTex) {
+      this.starTex.dispose();
+      this.starTex = null;
+    }
+    this.starfield = null;
     if (this.scene) {
       const disposeMaterial = (mat) => {
         if (!mat) return;
