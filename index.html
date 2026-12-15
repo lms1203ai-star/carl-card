@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0B132B" />
+  <title>冬季微縮聖誕小鎮｜互動式 3D 賀卡</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="mode-formal theme-editorial" data-app-version="1.0.0">
+  <!-- 全螢幕 3D WebGL 畫布容器 -->
+  <main id="scene-stage" class="scene-stage" aria-label="互動式聖誕小鎮 3D 畫布">
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- 左上角極簡品牌與隱藏後台觸發區（連點 5 下或 ?admin=1 開啟） -->
+    <header class="hud-top">
+      <button id="brand-trigger" class="brand-chip" type="button" aria-label="小鎮資訊與管理入口">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span id="brand-title" class="brand-title">Winter Town Card</span>
+      </button>
+
+      <div class="hud-actions">
+        <!-- 正式祝賀版 / 溫馨趣味版 -->
+        <div class="segmented" role="group" aria-label="祝賀模式切換">
+          <button id="btn-mode-formal" class="seg-btn is-active" type="button" data-mode="formal">正式</button>
+          <button id="btn-mode-playful" class="seg-btn" type="button" data-mode="playful">趣味</button>
+        </div>
+
+        <!-- 視覺主題切換：雜誌無 Emoji / 日式手繪自訂 -->
+        <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="切換視覺主題" title="切換視覺主題">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M3 10h18M9 4v16" />
+          </svg>
+        </button>
+
+        <!-- 重播運鏡分鏡 -->
+        <button id="btn-replay-tour" class="icon-btn" type="button" aria-label="重播運鏡分鏡" title="重播運鏡分鏡">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <!-- 一鍵靜音 -->
+        <button id="btn-mute-toggle" class="icon-btn" type="button" aria-label="切換音效靜音" aria-pressed="false" title="靜音開關">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 底部低干擾浮標（預設僅留開啟卡片按鈕與狀態提示） -->
+    <footer class="hud-bottom">
+      <p id="status-hint" class="status-hint">拖曳旋轉小鎮・刷動雲朵降雪・點擊物件探索</p>
+      <button id="btn-open-card" class="primary-pill" type="button">開啟祝賀卡</button>
+    </footer>
+
+    <!-- WebGL Context Loss 復原遮罩 -->
+    <div id="context-lost-overlay" class="overlay-backdrop" hidden>
+      <div class="modal-card">
+        <h2 class="modal-title">繪圖內容已暫停</h2>
+        <p class="modal-body">偵測到顯示核心中斷，正在嘗試自動復原，或可點選下方按鈕重新載入。</p>
+        <button id="btn-restore-context" class="primary-pill" type="button">重新初始化場景</button>
+      </div>
+    </div>
+
+    <!-- 祝賀卡／彩蛋彈窗 -->
+    <div id="card-modal" class="overlay-backdrop" hidden>
+      <article class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+        <div class="modal-head">
+          <span id="modal-tag" class="modal-tag">FORMAL</span>
+          <button id="btn-close-modal" class="icon-btn" type="button" aria-label="關閉視窗">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <h2 id="modal-heading" class="modal-title"></h2>
+        <p id="modal-subtitle" class="modal-subtitle"></p>
+        <p id="modal-message" class="modal-body"></p>
+      </article>
+    </div>
+
+    <!-- 隱藏參數後台（通行碼驗證後解鎖） -->
+    <aside id="admin-drawer" class="admin-drawer" hidden aria-label="參數後台">
+      <div class="admin-header">
+        <h2 class="admin-title">參數後台（JSON 本機編輯）</h2>
+        <button id="btn-close-admin" class="icon-btn" type="button" aria-label="關閉後台">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="admin-auth-gate" class="admin-section">
+        <label class="field-label" for="admin-passcode">請輸入通行碼</label>
+        <div class="inline-row">
+          <input id="admin-passcode" class="text-input" type="password" autocomplete="off" placeholder="輸入通行碼" />
+          <button id="btn-unlock-admin" class="primary-pill" type="button">解鎖</button>
+        </div>
+        <p id="admin-auth-error" class="error-text" hidden>通行碼錯誤，請重試。</p>
+      </div>
+
+      <div id="admin-editor-body" class="admin-section" hidden>
+        <div class="inline-row">
+          <button id="btn-reset-config" class="ghost-btn" type="button">還原預設設定</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "冬季微縮聖誕小鎮｜互動式 3D 賀卡",
+  "short_name": "聖誕小鎮賀卡",
+  "description": "結合 Three.js、WebGL 與雙模式祝賀的互動式 3D 聖誕卡，支援離線快取與 JSON 參數調整。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b132b",
+  "theme_color": "#0b132b",
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

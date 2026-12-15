@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "defaultMode": "formal",
+  "defaultTheme": "editorial",
+  "defaultMuted": false,
+  "adminPasscodeHash": "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+  "themeCustomOverride": {
+    "bgCanvas": "#0b132b",
+    "accentPrimary": "#e2c07d",
+    "cardMaxWidth": "520px"
+  },
+  "scene": {
+    "formalCameraDistance": 14.5,
+    "playfulCameraDistance": 11.2,
+    "formalBrightness": 0.88,
+    "playfulBrightness": 1.04,
+    "snowIntensity": 0.75
+  },
+  "cards": {
+    "formal": {
+      "tag": "FORMAL GREETING",
+      "title": "歲末致謝與新年祝賀",
+      "subtitle": "致 亞東醫院心臟團隊、藥學部夥伴與先進",
+      "message": "感謝過去一年在跨領域心臟照護、抗凝血門診、臨床研究與團隊協作上的投入與支持。願新的一年穩健前行、平安順心。"
+    },
+    "playful": {
+      "tag": "WINTER TOWN",
+      "title": "板橋冬夜小鎮捎來祝福",
+      "subtitle": "致 並肩同行的夥伴與摯友",
+      "message": "刷動雲朵迎來初雪，雙鐵交會的燈火照亮歸途。點選樹梢禮物與雪橇，把金色魔法與年度好運帶回家。"
+    }
+  },
+  "hotspots": {
+    "station": {
+      "title": "板橋雙鐵交會月台剪影",
+      "message": "無論是院際交流、國際研討會或返鄉列車，每一次準點抵達都承載著同行者的信任與默契。"
+    },
+    "tree": {
+      "title": "常青樹下的驚喜",
+      "message": "輕觸樹冠掉落的小禮物，收藏一份不設限的節慶心意與來年期許。"
+    },
+    "windows": {
+      "title": "暖窗微光",
+      "message": "窗內燈火提醒我們在忙碌的臨床與研究節奏中，也為彼此保留喘息與溫度。"
+    },
+    "gifts": {
+      "title": "節慶禮盒",
+      "message": "願拆開的每一份祝福，都化為新年度可落地的成果與健康。"
+    },
+    "santa": {
+      "title": "雪橇與金色魔法",
+      "message": "麋鹿雪橇劃過冬夜天際，為團隊與親友灑下清晰思路、順遂旅途與溫暖陪伴。"
+    }
+  }
+}
