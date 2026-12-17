@@ -159,11 +159,43 @@ export class InteractionController {
       return;
     }
 
-    // 3. 台北 101：點擊觸發 7 層樓層燈光閃爍秀（依後台設定模式）
+    // 3. 台北 101：點擊觸發蹦跳揮手與 7 層樓層燈光閃爍秀
     if (hit.key === 'taipei101') {
       townRig?.triggerTaipei101Show?.(6.5);
       window.dispatchEvent(new CustomEvent('audio:cue', { detail: { cue: 'star-open' } }));
       window.dispatchEvent(new CustomEvent('hotspot:selected', { detail: { key: 'taipei101' } }));
+      return;
+    }
+
+    // 3b. 美麗華摩天輪：點擊加速旋轉並切換霓虹燈色
+    if (hit.key === 'miramar') {
+      townRig?.triggerMiramarBoost?.(6.5);
+      window.dispatchEvent(new CustomEvent('audio:cue', { detail: { cue: 'ferris-chime' } }));
+      window.dispatchEvent(new CustomEvent('hotspot:selected', { detail: { key: 'miramar' } }));
+      return;
+    }
+
+    // 3c. 圓山大飯店：點擊切換宮殿燈亮暗＋紅燈籠搖晃與五聲音階鐘鈴
+    if (hit.key === 'grandhotel') {
+      const isLit = townRig?.toggleGrandHotelLight?.();
+      window.dispatchEvent(new CustomEvent('audio:cue', { detail: { cue: 'pentatonic-bell' } }));
+      window.dispatchEvent(new CustomEvent('hotspot:selected', { detail: { key: 'grandhotel', isLit } }));
+      return;
+    }
+
+    // 3d. 中正紀念堂：點擊切換大廳燈亮暗＋大門微開合
+    if (hit.key === 'cksmemorial') {
+      const res = townRig?.toggleCksMemorial?.();
+      window.dispatchEvent(new CustomEvent('audio:cue', { detail: { cue: 'stately-chime' } }));
+      window.dispatchEvent(new CustomEvent('hotspot:selected', { detail: { key: 'cksmemorial', ...res } }));
+      return;
+    }
+
+    // 3e. 貓空纜車：點擊切換加速／常速滑行並發出叮咚響鈴
+    if (hit.key === 'gondola') {
+      const fast = townRig?.toggleGondolaSpeed?.();
+      window.dispatchEvent(new CustomEvent('audio:cue', { detail: { cue: 'gondola-ding' } }));
+      window.dispatchEvent(new CustomEvent('hotspot:selected', { detail: { key: 'gondola', fast } }));
       return;
     }
 

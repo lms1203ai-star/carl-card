@@ -341,3 +341,62 @@ export function sampleFireworkTextPoints(lines, options = {}) {
   }
   return points;
 }
+
+/**
+ * 產生胖嘟嘟紙黏土立體氣球字貼圖（供節慶慶祝時升空漂浮，呼應參考圖 Merry & X'mas / Happy & New Year）
+ */
+export function createBalloonTextTexture(lines, options = {}) {
+  const width = options.width || 640;
+  const height = options.height || 300;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, width, height);
+
+  const lineColors = options.lineColors || ['#e35a54', '#f3c64f', '#3d9960'];
+  const fontSize = options.fontSize || 88;
+  const lineGap = options.lineGap || 86;
+  const startY = (height - (lines.length - 1) * lineGap) * 0.5;
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  lines.forEach((line, idx) => {
+    const isAmp = line.trim() === '&';
+    const fs = isAmp ? Math.round(fontSize * 0.62) : fontSize;
+    const y = startY + idx * lineGap;
+    const color = lineColors[idx % lineColors.length];
+    ctx.font = `900 ${fs}px "Arial Rounded MT Bold", "Helvetica Rounded", "PingFang TC", sans-serif`;
+
+    // 柔和外陰影與紙黏土厚實深色描邊（營造 3D 膨脹氣球感）
+    ctx.save();
+    ctx.shadowColor = 'rgba(10, 18, 36, 0.45)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 8;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.lineWidth = Math.max(10, fs * 0.2);
+    ctx.strokeText(line, width * 0.5, y);
+    ctx.restore();
+
+    // 彩色膨脹主體
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(8, fs * 0.14);
+    ctx.strokeText(line, width * 0.5, y);
+    ctx.fillStyle = color;
+    ctx.fillText(line, width * 0.5, y);
+
+    // 頂部紙黏土柔和高光反光線
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.fillText(line, width * 0.5 - 2, y - fs * 0.055);
+    ctx.restore();
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}

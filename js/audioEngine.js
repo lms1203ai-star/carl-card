@@ -226,6 +226,70 @@ export class AudioEngine {
         osc.start(t0);
         osc.stop(t0 + 0.26);
       });
+    } else if (cue === 'pentatonic-bell') {
+      // 圓山大飯店：喜氣東方五聲音階鐘鈴
+      [523.25, 587.33, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t0 = now + idx * 0.075;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.22, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+        osc.connect(gain);
+        gain.connect(this.cueGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.45);
+      });
+    } else if (cue === 'gondola-ding') {
+      // 貓空纜車：清脆叮咚到站鈴
+      [987.77, 783.99].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t0 = now + idx * 0.16;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.24, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.45);
+        osc.connect(gain);
+        gain.connect(this.cueGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.48);
+      });
+    } else if (cue === 'ferris-chime') {
+      // 美麗華摩天輪：八音盒星光琶音
+      [783.99, 987.77, 1174.66, 1567.98].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t0 = now + idx * 0.06;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.2, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.4);
+        osc.connect(gain);
+        gain.connect(this.cueGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.42);
+      });
+    } else if (cue === 'stately-chime') {
+      // 中正紀念堂：莊重溫暖低鐘琴
+      [392.0, 523.25].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t0 = now + idx * 0.12;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.26, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.65);
+        osc.connect(gain);
+        gain.connect(this.cueGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.68);
+      });
     } else if (cue === 'countdown-tick') {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();

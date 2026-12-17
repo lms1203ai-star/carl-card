@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>聖誕小鎮微縮島｜互動式零件配置模擬器</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #0f172a;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1160px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: #1e293b;
+      border: 1px solid rgba(226, 232, 240, 0.16);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+    h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .muted { color: #94a3b8; font-size: 12px; margin: 0; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(226, 232, 240, 0.18);
+      background: #334155;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn:hover { background: #475569; }
+    .btn-primary { background: #d97757; border-color: #d97757; color: #ffffff; font-weight: 600; }
+    .btn-primary:hover { background: #c56647; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .canvas-box { background: #1c2b47; border-radius: 10px; border: 1px solid rgba(226, 232, 240, 0.16); overflow: hidden; margin: 10px 0; }
+    svg { width: 100%; height: auto; display: block; }
+    .piece-node { cursor: grab; touch-action: none; user-select: none; }
+    .piece-node:active { cursor: grabbing; }
+    .side { display: flex; flex-direction: column; gap: 14px; }
+    .divider { border-bottom: 1px solid rgba(226, 232, 240, 0.14); padding-bottom: 8px; margin-bottom: 10px; }
+    .coords {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      background: #0f172a; border: 1px solid rgba(226, 232, 240, 0.14);
+      border-radius: 8px; padding: 8px 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+    }
+    .warn-box {
+      font-size: 12px; color: #fbbf24; border: 1px solid #f59e0b;
+      background: rgba(245, 158, 11, 0.12); border-radius: 8px; padding: 6px 10px;
+    }
+    .ok-text { color: #4ade80; font-weight: 600; font-size: 12px; }
+    .warn-text { color: #fbbf24; font-weight: 600; font-size: 12px; }
+    .hidden { display: none !important; }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+    input[type="range"] { width: 100%; accent-color: #d97757; }
+    input[type="checkbox"] { accent-color: #d97757; width: 15px; height: 15px; }
+    .parts-list { display: flex; flex-direction: column; gap: 6px; }
+    .part-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(226, 232, 240, 0.14);
+      background: #0f172a; cursor: pointer; font-size: 12px;
+    }
+    .part-row.active { border-color: #d97757; background: #2d3b52; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .strike { text-decoration: line-through; color: #64748b; }
+    textarea {
+      width: 100%; margin-top: 8px; background: #0f172a; color: #e2e8f0;
+      border: 1px solid rgba(226, 232, 240, 0.16); border-radius: 8px;
+      padding: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; resize: vertical;
+    }
+    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="card header">
+      <div>
+        <h1>冬季微縮台北聖誕島｜可拖拉零件配置模擬器</h1>
+        <p class="muted">直接拖曳畫布上的建築調整位置，切到「3/4 模擬透視」檢查前後遮擋；完成後點右下角「複製配置 JSON」貼回對話即可。</p>
+      </div>
+      <div class="row">
+        <button id="btn-view-top" type="button" class="btn btn-primary">俯視配置圖</button>
+        <button id="btn-view-iso" type="button" class="btn">3/4 模擬透視</button>
+      </div>
+    </header>
+
+    <div class="row">
+      <span class="muted" style="font-weight:600;margin-right:4px">快速範本：</span>
+      <button data-preset="open-front" type="button" class="btn preset-btn">推薦：中央聖誕樹＋開放迎賓前庭</button>
+      <button data-preset="full-village" type="button" class="btn preset-btn">熱鬧：保留全部 3 棟前排小屋</button>
+      <button data-preset="center-101" type="button" class="btn preset-btn">參考圖：中央大台北 101＋側邊聖誕樹</button>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="between">
+          <div class="row muted" style="gap:14px">
+            <span class="row" style="gap:6px"><span class="dot" style="background:#e0734a"></span>高鐵環形軌道（r = 3.38）</span>
+            <span class="row" style="gap:6px"><span class="dot" style="border:1px dashed #93c5fd;background:rgba(147,197,253,0.2)"></span>空中零件</span>
+          </div>
+          <span id="collision-status" class="ok-text">配置無重疊</span>
+        </div>
+
+        <div class="canvas-box">
+          <svg id="planner-svg" viewBox="0 0 640 580" role="img" aria-label="可拖拉微縮島配置畫布"></svg>
+        </div>
+
+        <div class="between muted">
+          <span>島嶼半徑 R = 7.6（虛線內為安全積雪區）</span>
+          <span>下方為預設觀眾正面鏡頭方向</span>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="card">
+          <div class="between divider">
+            <h2>選取零件設定</h2>
+            <span id="sel-badge" class="mono muted">—</span>
+          </div>
+          <div id="sel-empty" class="muted">請點選或拖曳左側任一建築／零件進行微調。</div>
+          <div id="sel-controls" class="hidden">
+            <div class="between" style="margin-bottom:10px">
+              <strong id="sel-name"></strong>
+              <label class="row" style="font-size:12px;cursor:pointer">
+                <input id="ctrl-visible" type="checkbox" /> 顯示於場景
+              </label>
+            </div>
+            <div class="coords">
+              <div>X：<span id="read-x">0.00</span></div>
+              <div>Z：<span id="read-z">0.00</span></div>
+            </div>
+            <div id="sel-warning" class="warn-box hidden" style="margin-top:8px">
+              [注意] 目前位置接近高鐵軌道或島嶼邊緣，建議略微外移或內移。
+            </div>
+            <div class="field">
+              <div class="between"><label for="ctrl-scale" class="muted">大小縮放比例</label><span id="read-scale" class="mono">1.00x</span></div>
+              <input id="ctrl-scale" type="range" min="0.7" max="1.4" step="0.05" value="1" />
+            </div>
+            <div class="field">
+              <div class="between"><label for="ctrl-rot" class="muted">正面朝向角度</label><span id="read-rot" class="mono">0°</span></div>
+              <input id="ctrl-rot" type="range" min="0" max="355" step="5" value="0" />
+              <div class="row" style="margin-top:4px">
+                <button id="btn-face-front" type="button" class="btn" style="flex:1">朝向觀眾</button>
+                <button id="btn-face-center" type="button" class="btn" style="flex:1">朝向島心</button>
+              </div>
+            </div>
+            <p id="sel-desc" class="muted" style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(226,232,240,0.14)"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="divider">所有零件開關（12 項）</h2>
+          <div id="parts-list" class="parts-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="between">
+            <h2>匯出配置座標</h2>
+            <button id="btn-copy-json" type="button" class="btn btn-primary">複製配置 JSON</button>
+          </div>
+          <p id="copy-feedback" class="muted" style="margin-top:6px">調整完畢後點上方橘色按鈕，只會複製下方的座標 JSON，貼回對話即可。</p>
+          <textarea id="json-output" rows="4" readonly></textarea>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const ISLAND_R = 7.6;
+      const TRACK_R = 3.38;
+      const CX = 320;
+      const CY_TOP = 285;
+      const SCALE_TOP = 31;
+
+      const CATALOG = {
+        tree: { label: '中央聖誕樹', short: '聖誕樹', color: '#397b76', accent: '#ffe08a', radius: 1.9, height: 5.2, airborne: false, desc: '保留 36 顆外掛閃爍燈珠與頂端星星雙擊後台入口。' },
+        taipei101: { label: 'Q版台北 101', short: '台北101', color: '#5c9eb8', accent: '#d94b56', radius: 1.15, height: 5.8, airborne: false, desc: '斜戴紅白聖誕帽、豆豆眼微笑、彩燈串與 7 層獨立閃燈；點擊會蹦跳揮手。' },
+        miramar: { label: '美麗華摩天輪', short: '摩天輪', color: '#45b89a', accent: '#ffe08a', radius: 1.35, height: 4.8, airborne: false, desc: '標誌性發光圓輪＋A 字支架與彩色圓潤車廂；常駐緩慢旋轉，點擊可加速旋轉並切換霓虹燈環。' },
+        grandhotel: { label: '圓山大飯店', short: '圓山飯店', color: '#c44536', accent: '#f2c14e', radius: 1.35, height: 2.3, airborne: false, desc: '紅柱宮殿式主樓＋雙層金黃琉璃瓦與紅燈籠；點擊切換燈光並響起五聲音階鐘鈴。' },
+        cksmemorial: { label: '中正紀念堂', short: '中正紀念堂', color: '#e9eef5', accent: '#2c5aa0', radius: 1.3, height: 2.4, airborne: false, desc: '潔白梯形主體＋寶藍八角琉璃瓦頂與三道白階；點擊開關燈並微微開合大門。' },
+        banqiao: { label: '板橋車站', short: '板橋車站', color: '#e3ddd2', accent: '#6ea8d8', radius: 1.45, height: 2.1, airborne: false, desc: '米白共構主樓＋覆雪弧形玻璃拱棚與「板橋車站」雙鐵站牌；點擊開關燈。' },
+        gondola: { label: '貓空纜車＋山丘', short: '貓空纜車', color: '#4d9468', accent: '#f4c945', radius: 1.45, height: 3.1, airborne: false, desc: '翠綠雪頂雙山丘＋銀灰塔柱＋黃藍纜車沿鋼纜往返搖晃滑行；點擊加速與叮咚響鈴。' },
+        house_green: { label: '鼠尾草綠小屋', short: '綠小屋', color: '#7f927d', accent: '#f2f6fc', radius: 1.05, height: 1.9, airborne: false, desc: '粉彩厚雪斜頂紙黏土小屋；點擊切換窗燈亮暗。' },
+        house_blue: { label: '粉藍小屋', short: '藍小屋', color: '#6f82a8', accent: '#f2f6fc', radius: 1.05, height: 1.9, airborne: false, desc: '粉彩厚雪斜頂紙黏土小屋；若隱藏可讓正面視線更通透。' },
+        house_plum: { label: '莓果紫小屋', short: '紫小屋', color: '#9c6389', accent: '#f2f6fc', radius: 1.05, height: 1.9, airborne: false, desc: '粉彩厚雪斜頂紙黏土小屋；點擊切換窗燈亮暗。' },
+        snowman_pond: { label: '雪人與小藍冰池', short: '雪人冰池', color: '#a8d5f2', accent: '#ffffff', radius: 0.95, height: 1.1, airborne: false, desc: 'Q 版高帽紅圍巾雪人搭配迷你冰池，適合點綴開放迎賓前庭。' },
+        santa: { label: 'Q版老公公雪橇', short: '空中雪橇', color: '#b83c48', accent: '#e8c674', radius: 1.15, height: 5.5, airborne: true, desc: '懸浮於空中，升級為 Q 版二頭身萌臉造型；點擊繞樹撒禮並直飛鏡頭送信。' }
+      };
+
+      const PRESETS = {
+        'open-front': [
+          { id: 'tree', x: 0.0, z: 0.0, rot: 0, scale: 1.0, visible: true },
+          { id: 'taipei101', x: -2.2, z: -4.8, rot: 15, scale: 1.05, visible: true },
+          { id: 'miramar', x: -5.1, z: -2.9, rot: 20, scale: 1.0, visible: true },
+          { id: 'banqiao', x: 2.8, z: -4.5, rot: 210, scale: 1.0, visible: true },
+          { id: 'grandhotel', x: -5.5, z: 0.6, rot: 70, scale: 1.0, visible: true },
+          { id: 'cksmemorial', x: 5.2, z: 0.1, rot: 300, scale: 1.0, visible: true },
+          { id: 'gondola', x: 0.4, z: -5.6, rot: 0, scale: 0.95, visible: true },
+          { id: 'house_green', x: -3.6, z: 4.0, rot: 325, scale: 0.95, visible: true },
+          { id: 'house_blue', x: 0.2, z: 5.3, rot: 0, scale: 0.95, visible: false },
+          { id: 'house_plum', x: 3.8, z: 3.8, rot: 35, scale: 0.95, visible: true },
+          { id: 'snowman_pond', x: 0.0, z: 5.2, rot: 0, scale: 1.0, visible: true },
+          { id: 'santa', x: 4.4, z: 1.8, rot: 290, scale: 1.0, visible: true }
+        ],
+        'full-village': [
+          { id: 'tree', x: 0.0, z: 0.0, rot: 0, scale: 1.0, visible: true },
+          { id: 'taipei101', x: -2.2, z: -4.8, rot: 15, scale: 1.05, visible: true },
+          { id: 'miramar', x: -5.1, z: -2.9, rot: 20, scale: 1.0, visible: true },
+          { id: 'banqiao', x: 2.8, z: -4.5, rot: 210, scale: 1.0, visible: true },
+          { id: 'grandhotel', x: -5.5, z: 0.6, rot: 70, scale: 1.0, visible: true },
+          { id: 'cksmemorial', x: 5.2, z: 0.1, rot: 300, scale: 1.0, visible: true },
+          { id: 'gondola', x: 0.4, z: -5.6, rot: 0, scale: 0.95, visible: true },
+          { id: 'house_green', x: -3.6, z: 4.0, rot: 325, scale: 0.95, visible: true },
+          { id: 'house_blue', x: 0.2, z: 5.3, rot: 0, scale: 0.95, visible: true },
+          { id: 'house_plum', x: 3.8, z: 3.8, rot: 35, scale: 0.95, visible: true },
+          { id: 'snowman_pond', x: 2.9, z: 5.2, rot: 340, scale: 0.9, visible: true },
+          { id: 'santa', x: 4.4, z: 1.8, rot: 290, scale: 1.0, visible: true }
+        ],
+        'center-101': [
+          { id: 'taipei101', x: 0.0, z: -0.2, rot: 0, scale: 1.25, visible: true },
+          { id: 'miramar', x: -3.4, z: -4.3, rot: 15, scale: 1.05, visible: true },
+          { id: 'tree', x: -5.4, z: -0.6, rot: 0, scale: 0.85, visible: true },
+          { id: 'gondola', x: 3.9, z: -3.8, rot: 340, scale: 1.0, visible: true },
+          { id: 'banqiao', x: -0.1, z: -5.4, rot: 180, scale: 0.95, visible: true },
+          { id: 'grandhotel', x: -4.6, z: 2.7, rot: 45, scale: 1.0, visible: true },
+          { id: 'cksmemorial', x: 5.0, z: 1.4, rot: 315, scale: 1.0, visible: true },
+          { id: 'house_green', x: -2.4, z: 5.0, rot: 340, scale: 0.9, visible: true },
+          { id: 'house_blue', x: 0.2, z: 5.4, rot: 0, scale: 0.9, visible: false },
+          { id: 'house_plum', x: 3.3, z: 4.6, rot: 25, scale: 0.9, visible: true },
+          { id: 'snowman_pond', x: 0.1, z: 5.1, rot: 0, scale: 1.0, visible: true },
+          { id: 'santa', x: 4.3, z: -0.4, rot: 280, scale: 1.0, visible: true }
+        ]
+      };
+
+      let viewMode = 'top';
+      let items = structuredClone(PRESETS['open-front']);
+      let selectedId = 'miramar';
+      let dragging = null;
+
+      const svg = document.getElementById('planner-svg');
+      const partsList = document.getElementById('parts-list');
+      const jsonOutput = document.getElementById('json-output');
+      const collisionStatus = document.getElementById('collision-status');
+      const selEmpty = document.getElementById('sel-empty');
+      const selControls = document.getElementById('sel-controls');
+      const selBadge = document.getElementById('sel-badge');
+      const selName = document.getElementById('sel-name');
+      const selDesc = document.getElementById('sel-desc');
+      const selWarning = document.getElementById('sel-warning');
+      const ctrlVisible = document.getElementById('ctrl-visible');
+      const ctrlScale = document.getElementById('ctrl-scale');
+      const ctrlRot = document.getElementById('ctrl-rot');
+      const readX = document.getElementById('read-x');
+      const readZ = document.getElementById('read-z');
+      const readScale = document.getElementById('read-scale');
+      const readRot = document.getElementById('read-rot');
+
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      function worldToSvg(x, z) {
+        return viewMode === 'top'
+          ? { sx: CX + x * SCALE_TOP, sy: CY_TOP + z * SCALE_TOP }
+          : { sx: CX + x * 30.5, sy: 375 + z * 16.5 };
+      }
+
+      function svgToWorld(sx, sy) {
+        return viewMode === 'top'
+          ? { x: (sx - CX) / SCALE_TOP, z: (sy - CY_TOP) / SCALE_TOP }
+          : { x: (sx - CX) / 30.5, z: (sy - 375) / 16.5 };
+      }
+
+      function hasWarning(item) {
+        if (!item.visible || CATALOG[item.id].airborne) return false;
+        const r = Math.hypot(item.x, item.z);
+        const effR = CATALOG[item.id].radius * item.scale;
+        if (r + effR * 0.45 > 7.15) return true;
+        if (r > 1.2 && Math.abs(r - TRACK_R) < effR * 0.58 + 0.25) return true;
+        return false;
+      }
+
+      function drawIsoSilhouette(g, item, meta) {
+        const s = item.scale;
+        const w = meta.radius * 26 * s;
+        const h = meta.height * 26 * s;
+        const yOff = meta.airborne ? -125 : 0;
+
+        if (item.id === 'tree') {
+          el('polygon', { points: `0,${-h} ${-w * 0.85},${-8} ${w * 0.85},${-8}`, fill: '#397b76', stroke: '#f2f6fc', 'stroke-width': 1.5 }, g);
+          el('circle', { cx: 0, cy: -h - 6, r: 9 * s, fill: '#ffe08a' }, g);
+        } else if (item.id === 'taipei101') {
+          for (let i = 0; i < 4; i++) {
+            const bw = (32 - i * 3) * s;
+            const tw = (40 - i * 3) * s;
+            const y0 = -16 - i * (h * 0.17);
+            const y1 = y0 - h * 0.16;
+            el('polygon', { points: `${-bw * 0.5},${y0} ${bw * 0.5},${y0} ${tw * 0.5},${y1} ${-tw * 0.5},${y1}`, fill: '#5c9eb8', stroke: '#eef5fc', 'stroke-width': 1.2 }, g);
+          }
+          el('circle', { cx: -5 * s, cy: -h * 0.58, r: 2 * s, fill: '#1e293b' }, g);
+          el('circle', { cx: 5 * s, cy: -h * 0.58, r: 2 * s, fill: '#1e293b' }, g);
+          el('polygon', { points: `${-16 * s},${-h * 0.86} ${14 * s},${-h * 0.84} ${4 * s},${-h - 14 * s}`, fill: '#d94b56' }, g);
+          el('circle', { cx: 14 * s, cy: -h - 4 * s, r: 5 * s, fill: '#ffffff' }, g);
+        } else if (item.id === 'miramar') {
+          const wr = 38 * s;
+          const cy = -h * 0.62;
+          el('line', { x1: -22 * s, y1: 0, x2: 0, y2: cy, stroke: '#e2e8f0', 'stroke-width': 3.5 * s, 'stroke-linecap': 'round' }, g);
+          el('line', { x1: 22 * s, y1: 0, x2: 0, y2: cy, stroke: '#e2e8f0', 'stroke-width': 3.5 * s, 'stroke-linecap': 'round' }, g);
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            el('line', { x1: 0, y1: cy, x2: Math.cos(a) * wr, y2: cy + Math.sin(a) * wr, stroke: '#a7f3d0', 'stroke-width': 1.4 }, g);
+          }
+          el('circle', { cx: 0, cy: cy, r: wr, fill: 'none', stroke: '#45b89a', 'stroke-width': 4 * s }, g);
+          const cabColors = ['#ff8fa3', '#ffe08a', '#7dd3fc', '#6ee7b7'];
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            el('circle', { cx: Math.cos(a) * wr, cy: cy + Math.sin(a) * wr, r: 5 * s, fill: cabColors[i % cabColors.length], stroke: '#ffffff', 'stroke-width': 1 }, g);
+          }
+          el('circle', { cx: 0, cy: cy, r: 5.5 * s, fill: '#ffe08a' }, g);
+        } else if (item.id === 'grandhotel') {
+          el('rect', { x: -w * 0.72, y: -h * 0.72, width: w * 1.44, height: h * 0.72, rx: 4, fill: '#c44536', stroke: '#f2c14e', 'stroke-width': 1.2 }, g);
+          el('polygon', { points: `${-w * 0.92},${-h * 0.72} ${w * 0.92},${-h * 0.72} ${w * 0.68},${-h} ${-w * 0.68},${-h}`, fill: '#f2c14e' }, g);
+        } else if (item.id === 'cksmemorial') {
+          el('polygon', { points: `${-w * 0.68},0 ${w * 0.68},0 ${w * 0.5},${-h * 0.64} ${-w * 0.5},${-h * 0.64}`, fill: '#e9eef5', stroke: '#cbd5e1', 'stroke-width': 1.2 }, g);
+          el('polygon', { points: `${-w * 0.74},${-h * 0.64} ${w * 0.74},${-h * 0.64} 0,${-h}`, fill: '#2c5aa0' }, g);
+        } else if (item.id === 'gondola') {
+          el('ellipse', { cx: -w * 0.25, cy: -h * 0.35, rx: w * 0.55, ry: h * 0.42, fill: '#4d9468' }, g);
+          el('ellipse', { cx: -w * 0.25, cy: -h * 0.66, rx: w * 0.28, ry: h * 0.14, fill: '#f2f6fc' }, g);
+          el('line', { x1: -w * 0.25, y1: -h * 0.72, x2: w * 0.65, y2: -h * 0.62, stroke: '#1e293b', 'stroke-width': 2 }, g);
+          el('rect', { x: w * 0.08, y: -h * 0.56, width: 22 * s, height: 18 * s, rx: 4, fill: '#f4c945', stroke: '#3b82f6', 'stroke-width': 1.5 }, g);
+        } else if (item.id === 'santa') {
+          el('rect', { x: -24 * s, y: yOff - 14 * s, width: 48 * s, height: 22 * s, rx: 7, fill: '#b83c48', stroke: '#e8c674', 'stroke-width': 1.8 }, g);
+          el('circle', { cx: -2 * s, cy: yOff - 22 * s, r: 9 * s, fill: '#ffffff' }, g);
+          el('circle', { cx: -2 * s, cy: yOff - 28 * s, r: 6 * s, fill: '#d94b56' }, g);
+        } else {
+          el('rect', { x: -w * 0.58, y: -h * 0.58, width: w * 1.16, height: h * 0.58, rx: 4, fill: meta.color, stroke: '#f2f6fc', 'stroke-width': 1.2 }, g);
+          el('polygon', { points: `${-w * 0.72},${-h * 0.58} ${w * 0.72},${-h * 0.58} 0,${-h}`, fill: '#f2f6fc' }, g);
+        }
+
+        const txt = el('text', {
+          x: 0,
+          y: meta.airborne ? yOff - 40 * s : 16,
+          'text-anchor': 'middle',
+          fill: '#f8fafc',
+          'font-size': 12,
+          'font-weight': 600
+        }, g);
+        txt.textContent = meta.short;
+      }
+
+      function renderCanvas() {
+        svg.innerHTML = '';
+        for (let i = 0; i < 42; i++) {
+          el('circle', { cx: (i * 173 + 29) % 620 + 10, cy: (i * 97 + 17) % (viewMode === 'top' ? 560 : 280) + 10, r: i % 3 === 0 ? 1.8 : 1.1, fill: '#e2ecff', opacity: 0.55 }, svg);
+        }
+
+        if (viewMode === 'top') {
+          el('circle', { cx: CX, cy: CY_TOP, r: ISLAND_R * SCALE_TOP + 6, fill: '#7c5236' }, svg);
+          el('circle', { cx: CX, cy: CY_TOP, r: ISLAND_R * SCALE_TOP, fill: '#e9f0fa', stroke: '#ffffff', 'stroke-width': 4 }, svg);
+          el('circle', { cx: CX, cy: CY_TOP, r: 4.05 * SCALE_TOP, fill: '#d6e3f5' }, svg);
+          el('circle', { cx: CX, cy: CY_TOP, r: 2.65 * SCALE_TOP, fill: '#e9f0fa' }, svg);
+          el('circle', { cx: CX, cy: CY_TOP, r: TRACK_R * SCALE_TOP, fill: 'none', stroke: '#e0734a', 'stroke-width': 6, 'stroke-dasharray': '10 6', opacity: 0.85 }, svg);
+          el('circle', { cx: CX, cy: CY_TOP, r: 7.1 * SCALE_TOP, fill: 'none', stroke: '#94a3b8', 'stroke-width': 1, 'stroke-dasharray': '4 4' }, svg);
+          const frontTxt = el('text', { x: CX, y: 560, 'text-anchor': 'middle', fill: '#fde68a', 'font-size': 13, 'font-weight': 600 }, svg);
+          frontTxt.textContent = '預設觀眾正面鏡頭方向（+Z）';
+        } else {
+          el('ellipse', { cx: CX, cy: 404, rx: 236, ry: 122, fill: '#6e472d' }, svg);
+          el('ellipse', { cx: CX, cy: 382, rx: 238, ry: 120, fill: '#8a5c3c' }, svg);
+          el('ellipse', { cx: CX, cy: 375, rx: 236, ry: 118, fill: '#eef4fc', stroke: '#ffffff', 'stroke-width': 4 }, svg);
+          el('ellipse', { cx: CX, cy: 375, rx: TRACK_R * 30.5, ry: TRACK_R * 16.5, fill: 'none', stroke: '#e0734a', 'stroke-width': 4, 'stroke-dasharray': '8 5', opacity: 0.85 }, svg);
+          const hintTxt = el('text', { x: CX, y: 556, 'text-anchor': 'middle', fill: '#fde68a', 'font-size': 13, 'font-weight': 600 }, svg);
+          hintTxt.textContent = '3/4 模擬視角（仍可直接拖曳調整前後位置）';
+        }
+
+        const visibleItems = items.filter((it) => it.visible).sort((a, b) => a.z - b.z);
+        let warningCount = 0;
+
+        visibleItems.forEach((item) => {
+          const meta = CATALOG[item.id];
+          const warn = hasWarning(item);
+          if (warn) warningCount += 1;
+          const { sx, sy } = worldToSvg(item.x, item.z);
+          const isSelected = item.id === selectedId;
+          const g = el('g', { class: 'piece-node', transform: `translate(${sx.toFixed(1)}, ${sy.toFixed(1)})` }, svg);
+
+          if (viewMode === 'top') {
+            const pr = meta.radius * SCALE_TOP * item.scale;
+            if (isSelected) el('circle', { cx: 0, cy: 0, r: pr + 7, fill: 'none', stroke: '#fde047', 'stroke-width': 2.5 }, g);
+            el('circle', { cx: 0, cy: 0, r: pr, fill: meta.color, 'fill-opacity': meta.airborne ? 0.45 : 0.92, stroke: warn ? '#f59e0b' : (meta.airborne ? '#93c5fd' : meta.accent), 'stroke-width': warn ? 3 : 2.2, 'stroke-dasharray': meta.airborne ? '5 4' : '' }, g);
+            const rad = (item.rot * Math.PI) / 180;
+            el('circle', { cx: Math.sin(rad) * (pr - 4), cy: Math.cos(rad) * (pr - 4), r: 4.2, fill: '#fff8d6', stroke: '#1e293b', 'stroke-width': 1.2 }, g);
+            const txt = el('text', { x: 0, y: 4, 'text-anchor': 'middle', fill: (item.id === 'cksmemorial' || item.id === 'banqiao' || item.id === 'snowman_pond') ? '#0f172a' : '#ffffff', 'font-size': 12, 'font-weight': 700 }, g);
+            txt.textContent = meta.short;
+          } else {
+            if (isSelected) el('ellipse', { cx: 0, cy: 0, rx: meta.radius * 26 * item.scale, ry: meta.radius * 12 * item.scale, fill: 'rgba(253,224,71,0.22)', stroke: '#fde047', 'stroke-width': 2 }, g);
+            drawIsoSilhouette(g, item, meta);
+          }
+
+          g.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            selectedId = item.id;
+            const rect = svg.getBoundingClientRect();
+            const wPt = svgToWorld(((e.clientX - rect.left) / rect.width) * 640, ((e.clientY - rect.top) / rect.height) * 580);
+            dragging = { id: item.id, offsetX: item.x - wPt.x, offsetZ: item.z - wPt.z, pointerId: e.pointerId };
+            svg.setPointerCapture(e.pointerId);
+            syncAll();
+          });
+        });
+
+        collisionStatus.textContent = warningCount > 0 ? `[注意] 有 ${warningCount} 個零件接近軌道或邊緣` : '配置無重疊';
+        collisionStatus.className = warningCount > 0 ? 'warn-text' : 'ok-text';
+      }
+
+      svg.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const item = items.find((it) => it.id === dragging.id);
+        if (!item) return;
+        const rect = svg.getBoundingClientRect();
+        const wPt = svgToWorld(((e.clientX - rect.left) / rect.width) * 640, ((e.clientY - rect.top) / rect.height) * 580);
+        let nx = wPt.x + dragging.offsetX;
+        let nz = wPt.z + dragging.offsetZ;
+        const maxR = CATALOG[item.id].airborne ? 8.2 : 6.9;
+        const dist = Math.hypot(nx, nz);
+        if (dist > maxR) { nx = (nx / dist) * maxR; nz = (nz / dist) * maxR; }
+        item.x = Math.round(nx * 100) / 100;
+        item.z = Math.round(nz * 100) / 100;
+        syncAll();
+      });
+
+      const endDrag = (e) => {
+        if (!dragging) return;
+        try { svg.releasePointerCapture(e.pointerId); } catch (_) {}
+        dragging = null;
+      };
+      svg.addEventListener('pointerup', endDrag);
+      svg.addEventListener('pointercancel', endDrag);
+
+      function renderInspector() {
+        const item = items.find((it) => it.id === selectedId);
+        if (!item) {
+          selEmpty.classList.remove('hidden');
+          selControls.classList.add('hidden');
+          selBadge.textContent = '—';
+          return;
+        }
+        const meta = CATALOG[item.id];
+        selEmpty.classList.add('hidden');
+        selControls.classList.remove('hidden');
+        selBadge.textContent = item.id;
+        selName.textContent = meta.label;
+        selDesc.textContent = meta.desc;
+        ctrlVisible.checked = item.visible;
+        ctrlScale.value = item.scale;
+        ctrlRot.value = item.rot;
+        readX.textContent = item.x.toFixed(2);
+        readZ.textContent = item.z.toFixed(2);
+        readScale.textContent = `${item.scale.toFixed(2)}x`;
+        readRot.textContent = `${item.rot}°`;
+        selWarning.classList.toggle('hidden', !hasWarning(item));
+      }
+
+      function renderPartsList() {
+        partsList.innerHTML = '';
+        items.forEach((item) => {
+          const meta = CATALOG[item.id];
+          const row = document.createElement('div');
+          row.className = `part-row${item.id === selectedId ? ' active' : ''}`;
+          const left = document.createElement('div');
+          left.className = 'row';
+          left.style.gap = '8px';
+          const dot = document.createElement('span');
+          dot.className = 'dot';
+          dot.style.background = meta.color;
+          const name = document.createElement('span');
+          name.className = item.visible ? '' : 'strike';
+          name.textContent = meta.label;
+          left.append(dot, name);
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = item.visible;
+          cb.addEventListener('click', (e) => e.stopPropagation());
+          cb.addEventListener('change', () => { item.visible = cb.checked; selectedId = item.id; syncAll(); });
+          row.addEventListener('click', () => { selectedId = item.id; syncAll(); });
+          row.append(left, cb);
+          partsList.appendChild(row);
+        });
+      }
+
+      function renderJson() {
+        jsonOutput.value = JSON.stringify(items.map((it) => ({
+          id: it.id, visible: it.visible, x: Number(it.x.toFixed(2)), z: Number(it.z.toFixed(2)), rot: it.rot, scale: Number(it.scale.toFixed(2))
+        })));
+      }
+
+      function syncAll() { renderCanvas(); renderInspector(); renderPartsList(); renderJson(); }
+
+      ctrlVisible.addEventListener('change', () => { const it = items.find((i) => i.id === selectedId); if (it) { it.visible = ctrlVisible.checked; syncAll(); } });
+      ctrlScale.addEventListener('input', () => { const it = items.find((i) => i.id === selectedId); if (it) { it.scale = parseFloat(ctrlScale.value); syncAll(); } });
+      ctrlRot.addEventListener('input', () => { const it = items.find((i) => i.id === selectedId); if (it) { it.rot = parseInt(ctrlRot.value, 10); syncAll(); } });
+      document.getElementById('btn-face-front').addEventListener('click', () => { const it = items.find((i) => i.id === selectedId); if (it) { it.rot = 0; syncAll(); } });
+      document.getElementById('btn-face-center').addEventListener('click', () => {
+        const it = items.find((i) => i.id === selectedId);
+        if (it) { it.rot = Math.round((((Math.atan2(-it.x, -it.z) * 180) / Math.PI) + 360) % 360 / 5) * 5 % 360; syncAll(); }
+      });
+
+      const btnTop = document.getElementById('btn-view-top');
+      const btnIso = document.getElementById('btn-view-iso');
+      btnTop.addEventListener('click', () => { viewMode = 'top'; btnTop.className = 'btn btn-primary'; btnIso.className = 'btn'; syncAll(); });
+      btnIso.addEventListener('click', () => { viewMode = 'iso'; btnIso.className = 'btn btn-primary'; btnTop.className = 'btn'; syncAll(); });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => { const k = btn.getAttribute('data-preset'); if (PRESETS[k]) { items = structuredClone(PRESETS[k]); syncAll(); } });
+      });
+
+      document.getElementById('btn-copy-json').addEventListener('click', async () => {
+        const fb = document.getElementById('copy-feedback');
+        try {
+          await navigator.clipboard.writeText(jsonOutput.value);
+          fb.textContent = '已複製座標 JSON！直接回對話按 Cmd + V 貼上即可。';
+          fb.className = 'ok-text';
+        } catch (_) {
+          jsonOutput.select();
+          fb.textContent = '請手動按 Cmd + C 複製下方文字框內容貼回對話。';
+          fb.className = 'warn-text';
+        }
+      });
+
+      syncAll();
+    })();
+  </script>
+</body>
+</html>

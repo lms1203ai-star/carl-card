@@ -2,8 +2,8 @@
 // 若環境尚未放置本機 vendor 檔，請參考 README.md 下載說明或於 index.html Import Map 切換 CDN 備援
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildTown } from './townBuilder.js';
-import { createSoftCircleTexture } from './clayMaterials.js';
+import { buildTown } from './townBuilder.js?v=1.5.1';
+import { createSoftCircleTexture } from './clayMaterials.js?v=1.5.1';
 
 export class SceneManager {
   constructor(canvas, initialState = {}) {

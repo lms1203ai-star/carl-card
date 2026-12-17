@@ -1,6 +1,7 @@
 // 透過動態 import 載入各功能模組，確保任一 3D 或 vendor 模組中斷時仍可顯示診斷遮罩並保留卡片介面
 const STORAGE_KEY = 'winter_town_card_config_v2';
 const DEFAULT_CONFIG_URL = './assets/config.default.json';
+const APP_ASSET_VER = '1.5.1';
 
 async function loadModuleWithTag(label, specifier) {
   try {
@@ -368,8 +369,8 @@ class CardApp {
   async mountRuntimeSystems() {
     try {
       const [audioMod, adminMod] = await Promise.all([
-        loadModuleWithTag('./js/audioEngine.js', './audioEngine.js'),
-        loadModuleWithTag('./js/adminPanel.js', './adminPanel.js')
+        loadModuleWithTag('./js/audioEngine.js', `./audioEngine.js?v=${APP_ASSET_VER}`),
+        loadModuleWithTag('./js/adminPanel.js', `./adminPanel.js?v=${APP_ASSET_VER}`)
       ]);
       this.modules.AudioEngine = audioMod.AudioEngine;
       this.modules.AdminPanel = adminMod.AdminPanel;
@@ -415,6 +416,7 @@ class CardApp {
           if (this.celebrationSystem?.trigger(targetMode)) {
             if (targetMode === 'newyear') {
               this.sceneManager?.townRig?.triggerTaipei101Show?.(11.5);
+              this.sceneManager?.townRig?.triggerMiramarBoost?.(11.5);
             } else {
               this.sceneManager?.townRig?.shakeTree?.();
             }
@@ -433,11 +435,11 @@ class CardApp {
       await loadModuleWithTag('OrbitControls (./vendor/OrbitControls.js)', 'three/addons/controls/OrbitControls.js');
 
       const [sceneMod, weatherMod, santaMod, celebrationMod, interactionMod] = await Promise.all([
-        loadModuleWithTag('./js/sceneManager.js', './sceneManager.js'),
-        loadModuleWithTag('./js/weatherSystem.js', './weatherSystem.js'),
-        loadModuleWithTag('./js/santaFlight.js', './santaFlight.js'),
-        loadModuleWithTag('./js/celebrationSystem.js', './celebrationSystem.js'),
-        loadModuleWithTag('./js/interaction.js', './interaction.js')
+        loadModuleWithTag('./js/sceneManager.js', `./sceneManager.js?v=${APP_ASSET_VER}`),
+        loadModuleWithTag('./js/weatherSystem.js', `./weatherSystem.js?v=${APP_ASSET_VER}`),
+        loadModuleWithTag('./js/santaFlight.js', `./santaFlight.js?v=${APP_ASSET_VER}`),
+        loadModuleWithTag('./js/celebrationSystem.js', `./celebrationSystem.js?v=${APP_ASSET_VER}`),
+        loadModuleWithTag('./js/interaction.js', `./interaction.js?v=${APP_ASSET_VER}`)
       ]);
 
       this.modules.SceneManager = sceneMod.SceneManager;
@@ -491,6 +493,7 @@ class CardApp {
       if (this.celebrationSystem?.trigger(mode)) {
         if (mode === 'newyear') {
           this.sceneManager?.townRig?.triggerTaipei101Show?.(11.5);
+          this.sceneManager?.townRig?.triggerMiramarBoost?.(11.5);
         } else {
           this.sceneManager?.townRig?.shakeTree?.();
         }
@@ -585,9 +588,12 @@ class CardApp {
   registerServiceWorker() {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch((err) => {
-          console.warn('[SW] 註冊略過（請確認以本機 HTTP 伺服器或 GitHub Pages 開啟）：', err);
-        });
+        navigator.serviceWorker
+          .register('./sw.js', { updateViaCache: 'none' })
+          .then((reg) => reg.update().catch(() => {}))
+          .catch((err) => {
+            console.warn('[SW] 註冊略過（請確認以本機 HTTP 伺服器或 GitHub Pages 開啟）：', err);
+          });
       });
     }
   }

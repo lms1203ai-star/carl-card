@@ -4,10 +4,11 @@
 // - 跨年版：5→4→3→2→1 倒數結束後施放盛大高空煙火秀 ＋ 浮現「HAPPY NEW YEAR」3D 粒子煙火
 import * as THREE from 'three';
 import {
+  createBalloonTextTexture,
   createSnowflakeCrystalTexture,
   createSoftCircleTexture,
   sampleFireworkTextPoints
-} from './clayMaterials.js';
+} from './clayMaterials.js?v=1.5.1';
 
 const FIREWORK_PALETTES = [
   ['#ffe38a', '#ffb84d', '#fff6d6'],
@@ -29,6 +30,7 @@ export class CelebrationSystem {
     this.timers = [];
     this.bursts = [];
     this.textFireworks = [];
+    this.balloonBanners = [];
 
     // 共用發光煙火粒子貼圖與精緻六角雪晶貼圖
     this.sparkTex = createSoftCircleTexture(
@@ -115,6 +117,13 @@ export class CelebrationSystem {
       this.spawnSphericalBurst(new THREE.Vector3(4.8, 8.4, -1.6), FIREWORK_PALETTES[3], 110);
     });
     this.schedule(850, () => {
+      this.spawnBalloonBanner(['Merry', '&', "X'mas"], {
+        lineColors: ['#e85a54', '#f3c64f', '#42a86b'],
+        targetY: 7.45,
+        scaleX: 7.2,
+        scaleY: 3.35,
+        duration: 7.2
+      });
       this.spawnTextFirework(["Merry X'mas"], {
         centerY: 6.95,
         worldWidth: 8.6,
@@ -163,6 +172,13 @@ export class CelebrationSystem {
       this.spawnSphericalBurst(new THREE.Vector3(4.5, 8.4, -2.2), FIREWORK_PALETTES[1], 130);
 
       this.schedule(450, () => {
+        this.spawnBalloonBanner(['Happy', '&', 'New Year'], {
+          lineColors: ['#e85a54', '#f3c64f', '#42a86b'],
+          targetY: 7.55,
+          scaleX: 7.4,
+          scaleY: 3.45,
+          duration: 7.4
+        });
         this.spawnTextFirework(['HAPPY', 'NEW YEAR'], {
           centerY: 7.05,
           worldWidth: 8.4,
@@ -197,6 +213,38 @@ export class CelebrationSystem {
       this.schedule(8600, () => {
         this.isActive = false;
       });
+    });
+  }
+
+  spawnBalloonBanner(lines, opts = {}) {
+    const tex = createBalloonTextTexture(lines, {
+      lineColors: opts.lineColors || ['#e85a54', '#f3c64f', '#42a86b'],
+      fontSize: 84,
+      lineGap: 78,
+      width: 640,
+      height: 300
+    });
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    const sprite = new THREE.Sprite(mat);
+    const sx = opts.scaleX || 7.2;
+    const sy = opts.scaleY || 3.35;
+    sprite.scale.set(sx * 0.65, sy * 0.65, 1);
+    sprite.position.set(0, 4.4, -0.6);
+    this.scene.add(sprite);
+    this.balloonBanners.push({
+      sprite,
+      mat,
+      tex,
+      age: 0,
+      duration: opts.duration || 7.2,
+      targetY: opts.targetY || 7.45,
+      scaleX: sx,
+      scaleY: sy
     });
   }
 
@@ -424,6 +472,28 @@ export class CelebrationSystem {
         this.textFireworks.splice(i, 1);
       }
     }
+
+    // 4. 胖嘟嘟紙黏土立體氣球字（緩緩升起漂浮 → 輕微擺動 → 柔和淡出）
+    for (let i = this.balloonBanners.length - 1; i >= 0; i--) {
+      const bb = this.balloonBanners[i];
+      bb.age += dt;
+      const riseT = Math.min(bb.age / 0.9, 1);
+      const easeOut = 1 - Math.pow(1 - riseT, 3);
+      const fadeStart = bb.duration - 1.4;
+      const alpha = bb.age < fadeStart ? easeOut : Math.max(0, 1 - (bb.age - fadeStart) / 1.4);
+
+      bb.sprite.position.y = THREE.MathUtils.lerp(4.6, bb.targetY, easeOut) + Math.sin(elapsed * 2.4) * 0.16;
+      const sFactor = 0.65 + 0.35 * easeOut;
+      bb.sprite.scale.set(bb.scaleX * sFactor, bb.scaleY * sFactor, 1);
+      bb.mat.opacity = alpha * 0.98;
+
+      if (bb.age >= bb.duration) {
+        this.scene.remove(bb.sprite);
+        bb.mat.dispose();
+        bb.tex.dispose();
+        this.balloonBanners.splice(i, 1);
+      }
+    }
   }
 
   dispose() {
@@ -450,6 +520,13 @@ export class CelebrationSystem {
       tf.points.material.dispose();
     });
     this.textFireworks = [];
+
+    this.balloonBanners.forEach((bb) => {
+      this.scene.remove(bb.sprite);
+      bb.mat.dispose();
+      bb.tex.dispose();
+    });
+    this.balloonBanners = [];
 
     this.sparkTex.dispose();
     this.crystalTex.dispose();

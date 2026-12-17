@@ -5,18 +5,19 @@ import {
   createClayPalette,
   createPlumpStarGeometry,
   createRoundedBoxGeometry,
-  createSoftCircleTexture,
-  createStationSignTexture
-} from './clayMaterials.js';
-
-function tagObject(object, key, extra = {}) {
-  const apply = (node) => {
-    node.userData.hotspotKey = key;
-    Object.assign(node.userData, extra);
-  };
-  apply(object);
-  object.traverse(apply);
-}
+  createSoftCircleTexture
+} from './clayMaterials.js?v=1.5.1';
+import {
+  buildClayBanqiaoStation,
+  buildCksMemorialHall,
+  buildFloatingSnowIsland,
+  buildGrandHotel,
+  buildKawaiiTaipei101,
+  buildMaokongGondola,
+  buildMiramarFerrisWheel,
+  buildSnowmanAndPond,
+  tagObject
+} from './landmarks.js?v=1.5.1';
 
 export function buildTown(scene, options = {}) {
   const root = new THREE.Group();
@@ -99,59 +100,24 @@ export function buildTown(scene, options = {}) {
     })
   );
 
+  // 共用地標建構環境（供 landmarks.js 共用材質追蹤與完整釋放）
+  const landmarkCtx = {
+    clay,
+    trackGeo,
+    trackMat,
+    trackTex,
+    snowMat,
+    snowShadowMat,
+    goldClayMat,
+    darkIronMat,
+    warmGlowTex,
+    invisibleHitMat
+  };
+
   // =========================================================================
-  // 1. 圓盤微縮底座與柔和起伏紙黏土雪地
+  // 1. 融雪奶油垂邊＋棕色泥土紙黏土浮空島（依使用者確認之參考圖風格）
   // =========================================================================
-  const baseGroup = new THREE.Group();
-  const baseOuter = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(7.72, 7.92, 0.54, 72)),
-    rimDarkMat
-  );
-  baseOuter.position.y = -0.22;
-  baseOuter.receiveShadow = true;
-  baseGroup.add(baseOuter);
-
-  const baseAccentRing = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(7.72, 0.095, 14, 80)),
-    rimMidMat
-  );
-  baseAccentRing.rotation.x = Math.PI / 2;
-  baseAccentRing.position.y = 0.04;
-  baseGroup.add(baseAccentRing);
-
-  const snowTerrainGeo = trackGeo(new THREE.CylinderGeometry(7.58, 7.66, 0.36, 72, 6));
-  const posAttr = snowTerrainGeo.attributes.position;
-  for (let i = 0; i < posAttr.count; i++) {
-    const x = posAttr.getX(i);
-    const y = posAttr.getY(i);
-    const z = posAttr.getZ(i);
-    if (y > 0.05) {
-      const r = Math.hypot(x, z);
-      const angle = Math.atan2(z, x);
-      const plazaDip = Math.exp(-Math.pow((r - 3.35) / 0.85, 2)) * -0.07;
-      const centerMound = Math.exp(-Math.pow(r / 2.2, 2)) * 0.14;
-      const outerDrift =
-        Math.exp(-Math.pow((r - 6.0) / 1.4, 2)) *
-        (0.08 + 0.05 * Math.sin(angle * 4 + 0.6) + 0.03 * Math.cos(angle * 7));
-      const edgeDrop = r > 7.1 ? -(r - 7.1) * 0.22 : 0;
-      posAttr.setY(i, y + plazaDip + centerMound + outerDrift + edgeDrop);
-    }
-  }
-  snowTerrainGeo.computeVertexNormals();
-  const snowTerrain = new THREE.Mesh(snowTerrainGeo, snowMat);
-  snowTerrain.position.y = 0.16;
-  snowTerrain.receiveShadow = true;
-  baseGroup.add(snowTerrain);
-
-  const plazaRing = new THREE.Mesh(
-    trackGeo(new THREE.RingGeometry(2.65, 4.05, 64)),
-    snowShadowMat
-  );
-  plazaRing.rotation.x = -Math.PI / 2;
-  plazaRing.position.y = 0.305;
-  plazaRing.receiveShadow = true;
-  baseGroup.add(plazaRing);
-
+  const baseGroup = buildFloatingSnowIsland(landmarkCtx);
   root.add(baseGroup);
 
   // =========================================================================
@@ -350,30 +316,8 @@ export function buildTown(scene, options = {}) {
   const sharedSillGeo = trackGeo(createRoundedBoxGeometry(0.48, 0.07, 0.12, 0.025, 3));
 
   const houseControllers = [];
-  const taipei101Floors = [];
-  let taipei101Lit = initialLightsOn;
 
   function applyHouseLightVisual(ctrl) {
-    if (ctrl.isTaipei101) {
-      taipei101Lit = ctrl.isLit;
-      taipei101Floors.forEach((f) => {
-        if (ctrl.isLit) {
-          f.mat.color.set('#fff2bf');
-          f.mat.emissive.set('#ffbd52');
-          f.mat.emissiveIntensity = 1.1;
-          f.glowMat.color.set('#ffd97a');
-          f.glowMat.opacity = 0.34;
-          f.glow.scale.set(1.2, 0.55, 1);
-          f.glow.visible = true;
-        } else {
-          f.mat.color.set('#374663');
-          f.mat.emissive.set('#000000');
-          f.mat.emissiveIntensity = 0;
-          f.glow.visible = false;
-        }
-      });
-      return;
-    }
     if (ctrl.isLit) {
       ctrl.winMat.color.set('#fff2bf');
       ctrl.winMat.emissive.set('#ffbd52');
@@ -568,358 +512,80 @@ export function buildTown(scene, options = {}) {
     return group;
   }
 
-  // 紙黏土版「台北 101」（7 層獨立樓層燈帶＋柔光光暈，支援與聖誕樹相同的 4 種閃爍模式）
-  function buildClayTaipei101(houseIndex) {
-    const group = new THREE.Group();
-    const jadeMainMat = clay('#54948f', { roughness: 0.76, bumpScale: 0.018 });
-    const jadeDarkMat = clay('#3b6e6c', { roughness: 0.82, bumpScale: 0.02 });
-    const podiumMat = clay('#627b85', { roughness: 0.84, bumpScale: 0.02 });
-    const beaconMat = clay('#ff5e5e', {
-      roughness: 0.35,
-      noBump: true,
-      emissive: '#ff3b3b',
-      emissiveIntensity: 1.35
-    });
-
-    const createFloorLight = (floorIdx, yPos, frontZ, glowW) => {
-      const mat = clay('#fff2bf', {
-        roughness: 0.36,
-        noBump: true,
-        emissive: '#ffbd52',
-        emissiveIntensity: 1.1
-      });
-      const glowMat = trackMat(
-        new THREE.SpriteMaterial({
-          map: warmGlowTex,
-          color: '#ffd97a',
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          opacity: 0.34
-        })
-      );
-      const glow = new THREE.Sprite(glowMat);
-      glow.position.set(0, yPos, frontZ);
-      glow.scale.set(glowW, 0.55, 1);
-      group.add(glow);
-      taipei101Floors.push({ idx: floorIdx, mat, glow, glowMat, baseGlowW: glowW });
-      return mat;
-    };
-
-    // 1. 寬厚斜坡基座（裙樓，第 0 層）
-    const plinth = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(1.78, 0.2, 1.78, 0.07, 4)),
-      snowShadowMat
-    );
-    plinth.position.y = 0.1;
-    plinth.receiveShadow = true;
-    group.add(plinth);
-
-    const podiumGeo = trackGeo(new THREE.CylinderGeometry(0.88, 1.06, 0.78, 4));
-    podiumGeo.rotateY(Math.PI / 4);
-    const podium = new THREE.Mesh(podiumGeo, podiumMat);
-    podium.position.y = 0.56;
-    podium.castShadow = true;
-    podium.receiveShadow = true;
-    group.add(podium);
-
-    const lobbyMat = createFloorLight(0, 0.46, 0.82, 1.55);
-    const lobbyWin = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(1.48, 0.26, 1.48, 0.04, 3)),
-      lobbyMat
-    );
-    lobbyWin.position.y = 0.46;
-    group.add(lobbyWin);
-
-    // 2. 五層標誌性「上寬下窄」竹節倒梯形節段（第 1–5 層獨立燈帶）
-    const tierCount = 5;
-    const tierH = 0.56;
-    const baseY = 0.94;
-    const ruyiGeo = trackGeo(createRoundedBoxGeometry(0.24, 0.11, 0.24, 0.04, 3));
-
-    for (let t = 0; t < tierCount; t++) {
-      const shrink = 1 - t * 0.065;
-      const bottomR = 0.68 * shrink;
-      const topR = 0.84 * shrink;
-      const cy = baseY + t * tierH + tierH * 0.5;
-
-      const segGeo = trackGeo(new THREE.CylinderGeometry(topR, bottomR, tierH * 0.86, 4));
-      segGeo.rotateY(Math.PI / 4);
-      const segMesh = new THREE.Mesh(segGeo, t % 2 === 0 ? jadeMainMat : jadeDarkMat);
-      segMesh.position.y = cy;
-      segMesh.castShadow = true;
-      segMesh.receiveShadow = true;
-      group.add(segMesh);
-
-      const bandSide = ((bottomR + topR) * 0.5) * Math.SQRT2 * 0.99;
-      const floorMat = createFloorLight(t + 1, cy, bandSide * 0.56, bandSide * 1.15);
-      const winBand = new THREE.Mesh(
-        trackGeo(createRoundedBoxGeometry(bandSide, 0.17, bandSide, 0.03, 2)),
-        floorMat
-      );
-      winBand.position.y = cy;
-      group.add(winBand);
-
-      const rimSide = topR * Math.SQRT2 * 0.96;
-      const snowRim = new THREE.Mesh(
-        trackGeo(createRoundedBoxGeometry(rimSide, 0.08, rimSide, 0.035, 3)),
-        snowMat
-      );
-      snowRim.position.y = cy + tierH * 0.42;
-      group.add(snowRim);
-
-      const cornerOffset = rimSide * 0.47;
-      [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1]
-      ].forEach(([sx, sz]) => {
-        const ruyi = new THREE.Mesh(ruyiGeo, goldClayMat);
-        ruyi.position.set(sx * cornerOffset, cy + tierH * 0.36, sz * cornerOffset);
-        ruyi.rotation.z = -sx * 0.22;
-        ruyi.rotation.x = sz * 0.22;
-        group.add(ruyi);
-      });
-    }
-
-    // 標誌性金色古銅錢幣圓徽
-    const coinGroup = new THREE.Group();
-    const coinRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.24, 0.068, 10, 22)), goldClayMat);
-    const coinCenter = new THREE.Mesh(trackGeo(createRoundedBoxGeometry(0.14, 0.14, 0.06, 0.02, 2)), jadeDarkMat);
-    coinGroup.add(coinRing, coinCenter);
-    coinGroup.position.set(0, baseY + 0.52, 0.66);
-    group.add(coinGroup);
-
-    // 3. 頂部觀景台（第 6 層獨立燈帶）+ 避雷針尖塔 + 航空警示紅燈
-    const topBaseY = baseY + tierCount * tierH;
-    const deck1 = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(0.76, 0.34, 0.76, 0.07, 4)),
-      jadeMainMat
-    );
-    deck1.position.y = topBaseY + 0.18;
-    deck1.castShadow = true;
-
-    const crownMat = createFloorLight(6, topBaseY + 0.19, 0.46, 0.95);
-    const crownBand = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(0.81, 0.12, 0.81, 0.03, 2)),
-      crownMat
-    );
-    crownBand.position.y = topBaseY + 0.19;
-
-    const deck1Snow = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(0.8, 0.08, 0.8, 0.03, 3)),
-      snowMat
-    );
-    deck1Snow.position.y = topBaseY + 0.36;
-    const deck2 = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(0.46, 0.28, 0.46, 0.06, 3)),
-      jadeDarkMat
-    );
-    deck2.position.y = topBaseY + 0.5;
-    deck2.castShadow = true;
-
-    const spire = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.032, 0.11, 1.08, 12)),
-      clay('#9db5be', { roughness: 0.55, metalness: 0.22 })
-    );
-    spire.position.y = topBaseY + 1.14;
-    spire.castShadow = true;
-
-    const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.068, 10, 10)), beaconMat);
-    beacon.position.y = topBaseY + 1.71;
-
-    group.add(deck1, crownBand, deck1Snow, deck2, spire, beacon);
-
-    const ctrl = { id: houseIndex, group, winMat: lobbyMat, isLit: initialLightsOn, isTaipei101: true };
-    applyHouseLightVisual(ctrl);
-    houseControllers.push(ctrl);
-
-    tagObject(group, 'taipei101', { houseId: houseIndex, landmark: 'taipei101' });
-    return group;
-  }
-
-  // 紙黏土版「板橋車站」（米白共構大樓＋大型弧形覆雪玻璃雨庇＋清晰「板橋車站」站牌，點擊可切換亮／暗燈）
-  function buildClayBanqiaoStation(houseIndex) {
-    const group = new THREE.Group();
-    const stoneWallMat = clay('#e8e3d9', { roughness: 0.86, bumpScale: 0.02 });
-    const fasciaMat = clay('#95a3b8', { roughness: 0.78 });
-    const canopyGlassMat = clay('#a6cde8', { roughness: 0.42, metalness: 0.12 });
-    const trimDarkMat = clay('#37455e', { roughness: 0.8 });
-    const winMat = clay('#fff2bf', {
-      roughness: 0.44,
-      noBump: true,
-      emissive: '#ffbd52',
-      emissiveIntensity: 1.15
-    });
-
-    const w = 2.65;
-    const h = 1.62;
-    const d = 1.38;
-
-    // 1. 車站月台基座
-    const plinth = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(w + 0.22, 0.2, d + 0.72, 0.07, 4)),
-      snowShadowMat
-    );
-    plinth.position.set(0, 0.1, 0.26);
-    plinth.receiveShadow = true;
-    group.add(plinth);
-
-    // 2. 共構站體主樓（水平分層飾條＋頂部厚積雪平台）
-    const mainBody = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(w, h, d, 0.11, 4)),
-      stoneWallMat
-    );
-    mainBody.position.set(0, 0.18 + h * 0.5, -0.06);
-    mainBody.castShadow = true;
-    mainBody.receiveShadow = true;
-    group.add(mainBody);
-
-    // 水平建築飾帶與雙鐵橘藍點綴條
-    [0.86, 1.48].forEach((fy) => {
-      const fascia = new THREE.Mesh(
-        trackGeo(createRoundedBoxGeometry(w + 0.08, 0.09, d + 0.08, 0.03, 3)),
-        fasciaMat
-      );
-      fascia.position.set(0, fy, -0.06);
-      group.add(fascia);
-    });
-
-    const roofSnow = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(w + 0.12, 0.22, d + 0.12, 0.09, 4)),
-      snowMat
-    );
-    roofSnow.position.set(0, 0.18 + h + 0.06, -0.06);
-    roofSnow.castShadow = true;
-    roofSnow.receiveShadow = true;
-    group.add(roofSnow);
-
-    // 二樓與三樓整齊現代格狀暖光窗（共構大樓識別特徵）
-    const gridWinGeo = trackGeo(createRoundedBoxGeometry(0.32, 0.26, 0.07, 0.03, 2));
-    [-0.92, -0.46, 0, 0.46, 0.92].forEach((wx) => {
-      const upperWin = new THREE.Mesh(gridWinGeo, winMat);
-      upperWin.position.set(wx, 1.18, d * 0.5 - 0.04);
-      group.add(upperWin);
-
-      if (Math.abs(wx) > 0.3) {
-        const lowerWin = new THREE.Mesh(gridWinGeo, winMat);
-        lowerWin.position.set(wx, 0.56, d * 0.5 - 0.04);
-        group.add(lowerWin);
-      }
-    });
-
-    // 側面窗格
-    [-1, 1].forEach((side) => {
-      [-0.25, 0.25].forEach((wz) => {
-        const sw = new THREE.Mesh(gridWinGeo, winMat);
-        sw.position.set(side * (w * 0.5 + 0.01), 1.18, wz - 0.06);
-        sw.rotation.y = Math.PI / 2;
-        group.add(sw);
-      });
-    });
-
-    // 一樓挑高暖光車站大廳入口拱門
-    const entranceFrame = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(0.86, 0.64, 0.12, 0.06, 3)),
-      trimDarkMat
-    );
-    entranceFrame.position.set(0, 0.52, d * 0.5 - 0.03);
-    const entranceGlass = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(0.7, 0.52, 0.1, 0.04, 2)),
-      winMat
-    );
-    entranceGlass.position.set(0, 0.5, d * 0.5);
-    group.add(entranceFrame, entranceGlass);
-
-    // 3. 板橋車站最具代表性的「大型弧形波浪玻璃拱棚（覆厚白雪）」+ 4 根立柱
-    const canopyArch = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.82, 0.82, 2.24, 24, 1, false, -Math.PI * 0.36, Math.PI * 0.72)),
-      canopyGlassMat
-    );
-    canopyArch.rotation.z = Math.PI / 2;
-    canopyArch.scale.set(0.42, 1.0, 0.92);
-    canopyArch.position.set(0, 0.78, d * 0.5 + 0.36);
-    canopyArch.castShadow = true;
-    group.add(canopyArch);
-
-    const canopySnow = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.86, 0.86, 2.18, 22, 1, false, -Math.PI * 0.3, Math.PI * 0.6)),
-      snowMat
-    );
-    canopySnow.rotation.z = Math.PI / 2;
-    canopySnow.scale.set(0.42, 1.0, 0.92);
-    canopySnow.position.set(0, 0.82, d * 0.5 + 0.36);
-    canopySnow.castShadow = true;
-    group.add(canopySnow);
-
-    const colGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.062, 0.76, 10));
-    [-0.95, -0.35, 0.35, 0.95].forEach((cx) => {
-      const col = new THREE.Mesh(colGeo, fasciaMat);
-      col.position.set(cx, 0.56, d * 0.5 + 0.58);
-      col.castShadow = true;
-      group.add(col);
-    });
-
-    // 4. 清晰「板橋車站」站名橫額（掛於高樓上方正面，遠看一目瞭然）
-    const signTex = trackTex(createStationSignTexture('板橋車站', 'BANQIAO STATION'));
-    const signBacking = new THREE.Mesh(
-      trackGeo(createRoundedBoxGeometry(1.76, 0.58, 0.14, 0.04, 3)),
-      trimDarkMat
-    );
-    signBacking.position.set(0, 1.72, d * 0.5 + 0.04);
-    const signFace = new THREE.Mesh(
-      trackGeo(new THREE.PlaneGeometry(1.66, 0.52)),
-      trackMat(new THREE.MeshBasicMaterial({ map: signTex }))
-    );
-    signFace.position.set(0, 1.72, d * 0.5 + 0.115);
-    group.add(signBacking, signFace);
-
-    const ctrl = { id: houseIndex, group, winMat, isLit: initialLightsOn };
-    applyHouseLightVisual(ctrl);
-    houseControllers.push(ctrl);
-
-    tagObject(group, 'house', { houseId: houseIndex, landmark: 'banqiao-station' });
-    return group;
-  }
-
+  // 依使用者透過互動式配置模擬器回傳之精準 (x, z, scale) 座標擺放所有地標與小屋
+  // （已將剛拖移的板橋車站、圓山大飯店、中正紀念堂與貓空纜車正面微調朝向觀眾與高鐵軌道）
   const cottagesGroup = new THREE.Group();
-  const cottageSpecs = [
-    { angle: 1.48, radius: 5.2, wallColor: '#6f82a8', trimColor: '#2c4a52', roofColor: '#4c5b7a', atticWindow: true, doorOffsetX: 0, frontWinXs: [-0.48, 0.48] },
-    { angle: 2.34, radius: 5.25, wallColor: '#7f927d', trimColor: '#4c5c4a', roofColor: '#566454', doorOffsetX: -0.42, frontWinXs: [0.28] },
-    { angle: 0.66, radius: 5.2, wallColor: '#9c6389', trimColor: '#57334c', roofColor: '#693f5d', doorOffsetX: 0.42, frontWinXs: [-0.28] },
-    { angle: 3.16, radius: 5.25, wallColor: '#cbb6a5', trimColor: '#693c47', roofColor: '#7d3a4b', style: 'berry-dome', w: 1.52, h: 1.05, d: 1.32, doorOffsetX: -0.35, frontWinXs: [0.3] },
-    { angle: -0.18, radius: 5.25, wallColor: '#baa799', trimColor: '#643844', roofColor: '#7e3c4c', style: 'berry-dome', w: 1.5, h: 1.05, d: 1.3, doorOffsetX: 0.35, frontWinXs: [-0.3] },
-    { angle: 4.02, radius: 5.25, landmark: 'taipei101' },
-    { angle: -1.08, radius: 5.05, landmark: 'banqiao-station', faceInward: true }
+  const degToRad = (d) => (d * Math.PI) / 180;
+
+  // 3a. Q 版擬人化台北 101（x: -2.47, z: -5.09, rot: 15, scale: 1.05）
+  const kawaii101 = buildKawaiiTaipei101(landmarkCtx, initialLightsOn, taipei101BlinkMode);
+  kawaii101.group.position.set(-2.47, 0.24, -5.09);
+  kawaii101.group.rotation.y = degToRad(15);
+  kawaii101.group.scale.setScalar(1.05);
+  const taipei101Anchor = new THREE.Vector3(-2.47, 5.6, -5.09);
+  cottagesGroup.add(kawaii101.group);
+  pickables.push(kawaii101.group);
+
+  // 3b. 美麗華摩天輪（x: -4.77, z: -2.83, rot: 20, scale: 1）
+  const miramar = buildMiramarFerrisWheel(landmarkCtx);
+  miramar.group.position.set(-4.77, 0.24, -2.83);
+  miramar.group.rotation.y = degToRad(20);
+  miramar.group.scale.setScalar(1.0);
+  cottagesGroup.add(miramar.group);
+  pickables.push(miramar.group);
+
+  // 3c. 板橋車站（x: -5.56, z: 0.85, scale: 1，正面朝向島心／觀眾與高鐵軌道）
+  const banqiao = buildClayBanqiaoStation(landmarkCtx, 0, initialLightsOn);
+  banqiao.group.position.set(-5.56, 0.24, 0.85);
+  banqiao.group.lookAt(0.0, 0.24, 2.2);
+  banqiao.group.scale.setScalar(1.0);
+  houseControllers.push({ id: 0, group: banqiao.group, winMat: banqiao.winMat, isLit: initialLightsOn });
+  cottagesGroup.add(banqiao.group);
+  pickables.push(banqiao.group);
+
+  // 3d. 圓山大飯店（x: 2.19, z: -5.19, scale: 1，正面朝向觀眾與廣場）
+  const grandHotel = buildGrandHotel(landmarkCtx, initialLightsOn);
+  grandHotel.group.position.set(2.19, 0.24, -5.19);
+  grandHotel.group.lookAt(0.0, 0.24, 2.8);
+  grandHotel.group.scale.setScalar(1.0);
+  cottagesGroup.add(grandHotel.group);
+  pickables.push(grandHotel.group);
+
+  // 3e. 中正紀念堂（x: 5.64, z: 0.23, scale: 1，正面三道白階朝向觀眾與廣場）
+  const cksMemorial = buildCksMemorialHall(landmarkCtx, initialLightsOn);
+  cksMemorial.group.position.set(5.64, 0.24, 0.23);
+  cksMemorial.group.lookAt(0.0, 0.24, 2.4);
+  cksMemorial.group.scale.setScalar(1.0);
+  cottagesGroup.add(cksMemorial.group);
+  pickables.push(cksMemorial.group);
+
+  // 3f. 貓空纜車＋翠綠雪頂雙山丘（x: 4.69, z: -3.15, scale: 0.95）
+  const maokong = buildMaokongGondola(landmarkCtx);
+  maokong.group.position.set(4.69, 0.22, -3.15);
+  maokong.group.rotation.y = degToRad(-24);
+  maokong.group.scale.setScalar(0.95);
+  cottagesGroup.add(maokong.group);
+  pickables.push(maokong.group);
+
+  // 3g. 保留 2 棟前排粉彩小屋（粉藍小屋依設定隱藏）
+  const frontCottages = [
+    { id: 1, x: -3.6, z: 4.0, rot: 325, scale: 0.95, wallColor: '#7f927d', trimColor: '#4c5c4a', roofColor: '#566454', doorOffsetX: -0.42, frontWinXs: [0.28] },
+    { id: 2, x: 3.8, z: 3.8, rot: 35, scale: 0.95, wallColor: '#9c6389', trimColor: '#57334c', roofColor: '#693f5d', doorOffsetX: 0.42, frontWinXs: [-0.28] }
   ];
-
-  let taipei101Anchor = new THREE.Vector3(-3.3, 4.8, -4.0);
-
-  cottageSpecs.forEach((spec, idx) => {
-    let building;
-    if (spec.landmark === 'taipei101') {
-      building = buildClayTaipei101(idx);
-    } else if (spec.landmark === 'banqiao-station') {
-      building = buildClayBanqiaoStation(idx);
-    } else {
-      building = buildClayCottage(spec, idx);
-    }
-    const x = Math.cos(spec.angle) * spec.radius;
-    const z = Math.sin(spec.angle) * spec.radius;
-    building.position.set(x, 0.24, z);
-    if (spec.landmark === 'taipei101') {
-      // 台北 101 正面古銅錢幣徽微朝向觀眾視角
-      building.lookAt(0.8, 0.24, 9.5);
-      taipei101Anchor = new THREE.Vector3(x, 5.4, z);
-    } else if (spec.faceInward) {
-      building.lookAt(0, 0.24, 0);
-    } else {
-      building.lookAt(x * 2, 0.24, z * 2);
-    }
-    cottagesGroup.add(building);
-    pickables.push(building);
+  frontCottages.forEach((spec) => {
+    const cottage = buildClayCottage(spec, spec.id);
+    cottage.position.set(spec.x, 0.24, spec.z);
+    cottage.rotation.y = degToRad(spec.rot);
+    cottage.scale.setScalar(spec.scale);
+    cottagesGroup.add(cottage);
+    pickables.push(cottage);
   });
+
+  // 3h. 開放迎賓前庭：Q 版雪人與小藍冰池（x: 0, z: 5.2, scale: 1）
+  const snowmanPond = buildSnowmanAndPond(landmarkCtx);
+  snowmanPond.position.set(0.0, 0.0, 5.2);
+  cottagesGroup.add(snowmanPond);
+
   root.add(cottagesGroup);
 
   // =========================================================================
@@ -1344,7 +1010,7 @@ export function buildTown(scene, options = {}) {
   // 6a. 外圍彎曲木頭小柵欄
   const picketGeo = trackGeo(createRoundedBoxGeometry(0.085, 0.44, 0.06, 0.02, 3));
   const railGeo = trackGeo(createRoundedBoxGeometry(1.18, 0.065, 0.05, 0.015, 2));
-  const fenceAngles = [1.06, 1.9, 2.75, 3.58, 4.42, 5.65, 0.24];
+  const fenceAngles = [1.14, 1.98, 2.58, 0.48, 3.35, 4.68];
   fenceAngles.forEach((angle) => {
     const seg = new THREE.Group();
     for (let i = -2; i <= 2; i++) {
@@ -1431,53 +1097,17 @@ export function buildTown(scene, options = {}) {
     pickables.push(lamp);
   });
 
-  // 6c. 可愛紙黏土雪人
-  const snowman = new THREE.Group();
-  const smBot = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.32, 18, 14)), snowMat);
-  smBot.scale.set(1.05, 0.92, 1.05);
-  smBot.position.y = 0.28;
-  smBot.castShadow = true;
-  const smHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.22, 18, 14)), snowMat);
-  smHead.position.y = 0.68;
-  smHead.castShadow = true;
-  const scarf = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.18, 0.055, 10, 18)),
-    clay('#b84552', { roughness: 0.85 })
-  );
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 0.52;
-  const hatBrim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.045, 16)), darkIronMat);
-  hatBrim.position.y = 0.87;
-  const hatTop = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.16, 0.24, 16)), darkIronMat);
-  hatTop.position.y = 1.0;
-  const carrot = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(0.04, 0.18, 10)),
-    clay('#e37b40', { roughness: 0.8 })
-  );
-  carrot.rotation.x = Math.PI / 2;
-  carrot.position.set(0, 0.68, 0.24);
-  const eyeGeo = trackGeo(new THREE.SphereGeometry(0.025, 8, 8));
-  [-0.075, 0.075].forEach((ex) => {
-    const eye = new THREE.Mesh(eyeGeo, darkIronMat);
-    eye.position.set(ex, 0.73, 0.19);
-    snowman.add(eye);
-  });
-  snowman.add(smBot, smHead, scarf, hatBrim, hatTop, carrot);
-  snowman.position.set(3.25, 0.31, 3.05);
-  snowman.rotation.y = -0.35;
-  propsGroup.add(snowman);
-
   // 6d. 迷你圓胖黏土小松樹
   const miniTreeBodyGeo = trackGeo(new THREE.ConeGeometry(0.34, 0.86, 16));
   const miniTreeBaseGeo = trackGeo(new THREE.SphereGeometry(0.32, 14, 10));
   const miniTreePos = [
-    [0.1, 6.25, 1.08],
-    [1.85, 2.55, 0.92],
-    [-2.45, 2.4, 0.88],
-    [-4.3, 4.4, 0.95],
-    [4.45, 4.2, 0.85],
-    [-4.9, -2.1, 0.9],
-    [4.35, -3.15, 0.92]
+    [-1.45, 6.0, 0.92],
+    [1.5, 5.95, 0.88],
+    [-4.85, 2.85, 0.88],
+    [4.95, 2.4, 0.85],
+    [0.1, -6.15, 0.95],
+    [-6.1, -1.05, 0.82],
+    [6.1, -1.5, 0.82]
   ];
   miniTreePos.forEach(([mx, mz, scale], idx) => {
     const mt = new THREE.Group();
@@ -1503,10 +1133,10 @@ export function buildTown(scene, options = {}) {
   const cloudsGroup = new THREE.Group();
   const cloudMat = clay('#e9ecf6', { roughness: 0.94, bumpScale: 0.02 });
   const cloudCenters = [
-    { pos: [-6.1, 6.2, -1.8], scale: 1.02 },
-    { pos: [6.4, 6.2, -1.6], scale: 1.0 },
-    { pos: [-5.6, 4.9, 2.3], scale: 0.92 },
-    { pos: [5.9, 4.7, 2.4], scale: 0.84 }
+    { pos: [-6.9, 6.7, -1.2], scale: 0.95 },
+    { pos: [6.9, 6.7, -1.4], scale: 0.95 },
+    { pos: [-6.4, 5.2, 3.0], scale: 0.82 },
+    { pos: [6.4, 5.2, 2.8], scale: 0.82 }
   ];
   const cloudPuffSpecs = [
     [0, 0, 0, 0.96],
@@ -1539,8 +1169,8 @@ export function buildTown(scene, options = {}) {
   // =========================================================================
   const santaSleighGroup = new THREE.Group();
   santaSleighGroup.name = 'SantaSleighRig';
-  santaSleighGroup.position.set(4.35, 5.4, 1.85);
-  santaSleighGroup.rotation.set(0.05, -1.18, 0.03);
+  santaSleighGroup.position.set(0.13, 6.85, -5.76);
+  santaSleighGroup.rotation.set(0.04, degToRad(290), 0.02);
 
   const sleighRedMat = clay('#b83c48', { roughness: 0.74, bumpScale: 0.02 });
   const sleighDeepRedMat = clay('#8f2b36', { roughness: 0.78, bumpScale: 0.022 });
@@ -1707,19 +1337,22 @@ export function buildTown(scene, options = {}) {
   const buckle = new THREE.Mesh(trackGeo(createRoundedBoxGeometry(0.12, 0.1, 0.05, 0.015, 2)), goldClayMat);
   buckle.position.set(0, 0.19, 0.295);
 
-  const santaHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.2, 18, 14)), skinMat);
-  santaHead.position.set(0, 0.59, 0.02);
+  // Q 版二頭身圓嘟嘟大頭＋粉嫩圓腮紅＋閃亮豆豆眼
+  const santaHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.26, 20, 16)), skinMat);
+  santaHead.position.set(0, 0.62, 0.03);
   santaHead.castShadow = true;
 
-  const santaNose = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.05, 10, 10)), cheekMat);
-  santaNose.position.set(0, 0.59, 0.215);
-  [-0.085, 0.085].forEach((cx) => {
-    const cheek = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.042, 10, 10)), cheekMat);
-    cheek.scale.set(1.15, 0.8, 0.6);
-    cheek.position.set(cx, 0.555, 0.175);
-    const eye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.024, 8, 8)), darkIronMat);
-    eye.position.set(cx * 0.72, 0.635, 0.192);
-    santaChar.add(cheek, eye);
+  const santaNose = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.062, 12, 10)), cheekMat);
+  santaNose.position.set(0, 0.61, 0.275);
+  [-0.11, 0.11].forEach((cx) => {
+    const cheek = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.058, 10, 10)), cheekMat);
+    cheek.scale.set(1.25, 0.82, 0.55);
+    cheek.position.set(cx, 0.57, 0.22);
+    const eye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.034, 10, 10)), darkIronMat);
+    eye.position.set(cx * 0.72, 0.67, 0.245);
+    const eyeSpark = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.012, 6, 6)), snowMat);
+    eyeSpark.position.set(cx * 0.72 + 0.01, 0.682, 0.272);
+    santaChar.add(cheek, eye, eyeSpark);
   });
 
   const beardPuffs = [
@@ -1737,9 +1370,9 @@ export function buildTown(scene, options = {}) {
     santaChar.add(bp);
   });
 
-  const hatBrimSanta = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.19, 0.06, 10, 18)), snowMat);
+  const hatBrimSanta = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.24, 0.075, 12, 20)), snowMat);
   hatBrimSanta.rotation.x = Math.PI / 2 - 0.16;
-  hatBrimSanta.position.set(0, 0.73, 0.0);
+  hatBrimSanta.position.set(0, 0.79, 0.01);
   const hatCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.74, 0.0),
     new THREE.Vector3(0.04, 0.94, -0.06),
@@ -1808,9 +1441,10 @@ export function buildTown(scene, options = {}) {
     neck.position.set(0, 0.39, 0.24);
     neck.rotation.x = 0.42;
 
-    const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.165, 16, 12)), reindeerBodyMat);
-    head.scale.set(0.95, 0.92, 1.15);
-    head.position.set(0, 0.54, 0.36);
+    // Q 版圓滾滾萌系大頭馴鹿
+    const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.215, 18, 14)), reindeerBodyMat);
+    head.scale.set(1.0, 0.96, 1.12);
+    head.position.set(0, 0.56, 0.37);
     head.castShadow = true;
 
     const snout = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.105, 12, 10)), reindeerLightMat);
@@ -1933,6 +1567,9 @@ export function buildTown(scene, options = {}) {
       c.isLit = target;
       applyLampLightVisual(c);
     });
+    kawaii101.setLit(target);
+    grandHotel.setLit(target);
+    cksMemorial.setLit(target);
   };
 
   const toggleGift = (giftId) => {
@@ -1978,9 +1615,8 @@ export function buildTown(scene, options = {}) {
   };
 
   const setTaipei101BlinkMode = (mode) => {
-    if (['twinkle', 'chase', 'pulse', 'party'].includes(mode)) {
-      taipei101BlinkMode = mode;
-    }
+    taipei101BlinkMode = mode;
+    kawaii101.setBlinkMode(mode);
   };
 
   const shakeTree = () => {
@@ -1989,14 +1625,11 @@ export function buildTown(scene, options = {}) {
     treeBlinkTimer = 6.0;
   };
 
-  const triggerTaipei101Show = (duration = 6.5) => {
-    const t101Ctrl = houseControllers.find((c) => c.isTaipei101);
-    if (t101Ctrl && !t101Ctrl.isLit) {
-      t101Ctrl.isLit = true;
-      applyHouseLightVisual(t101Ctrl);
-    }
-    taipei101BlinkTimer = Math.max(taipei101BlinkTimer, duration);
-  };
+  const triggerTaipei101Show = (duration = 6.5) => kawaii101.triggerShow(duration);
+  const triggerMiramarBoost = (duration = 6.5) => miramar.triggerBoost(duration);
+  const toggleGrandHotelLight = () => grandHotel.toggleLight();
+  const toggleCksMemorial = () => cksMemorial.toggleInteract();
+  const toggleGondolaSpeed = () => maokong.toggleSpeed();
 
   const anchors = {
     treeTop: new THREE.Vector3(0, 5.1, 0),
@@ -2114,47 +1747,12 @@ export function buildTown(scene, options = {}) {
       }
     }
 
-    // 台北 101 共 7 層獨立樓層燈帶 4 模式閃爍秀（與聖誕樹相同設定邏輯）
-    if (taipei101BlinkTimer > 0 && taipei101Lit) {
-      taipei101BlinkTimer = Math.max(0, taipei101BlinkTimer - dt);
-      const floorCount = taipei101Floors.length;
-      const fadeOut = taipei101BlinkTimer < 0.8 ? taipei101BlinkTimer / 0.8 : 1;
-
-      taipei101Floors.forEach((f) => {
-        let hex = '#ffd26a';
-        let level = 0.5;
-        if (taipei101BlinkMode === 'chase') {
-          const head = (elapsed * 6.5) % floorCount;
-          let dist = Math.abs(f.idx - head);
-          dist = Math.min(dist, floorCount - dist);
-          level = Math.max(0, 1 - dist / 1.85);
-        } else if (taipei101BlinkMode === 'pulse') {
-          level = 0.5 + 0.5 * Math.sin(elapsed * 6.8);
-        } else if (taipei101BlinkMode === 'party') {
-          const slot = (f.idx + Math.floor(elapsed * 4.2)) % partyPalette.length;
-          hex = partyPalette[slot];
-          level = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * 10 + f.idx * 1.1));
-        } else {
-          // 'twinkle'：各樓層星光錯落閃爍
-          const spark = 0.5 + 0.5 * Math.sin(elapsed * 11.5 + f.idx * 2.1);
-          level = spark > 0.52 ? 1.0 : spark * 0.25;
-        }
-
-        f.mat.color.set(hex);
-        f.mat.emissive.set(hex);
-        f.mat.emissiveIntensity = THREE.MathUtils.lerp(1.1, 0.1 + level * 2.6, fadeOut);
-        f.glowMat.color.set(hex);
-        f.glowMat.opacity = THREE.MathUtils.lerp(0.34, 0.08 + level * 0.82, fadeOut);
-        const w = THREE.MathUtils.lerp(f.baseGlowW, f.baseGlowW * (0.8 + level * 0.9), fadeOut);
-        const h = THREE.MathUtils.lerp(0.55, 0.35 + level * 0.65, fadeOut);
-        f.glow.scale.set(w, h, 1);
-      });
-
-      if (taipei101BlinkTimer === 0) {
-        const t101Ctrl = houseControllers.find((c) => c.isTaipei101);
-        if (t101Ctrl) applyHouseLightVisual(t101Ctrl);
-      }
-    }
+    // 更新所有 Q 版台北新地標動畫（101 蹦跳閃燈、摩天輪旋轉、圓山燈籠、中正大門、貓空纜車往返）
+    kawaii101.update(elapsed, dt);
+    miramar.update(elapsed, dt);
+    grandHotel.update(elapsed, dt);
+    cksMemorial.update(elapsed, dt);
+    maokong.update(elapsed, dt);
 
     // 雙馴鹿輕盈奔跑俯仰與雪橇提燈微閃
     rudolphDeer.position.y = -0.04 + Math.sin(elapsed * 4.2) * 0.065;
@@ -2186,6 +1784,10 @@ export function buildTown(scene, options = {}) {
     setTreeBlinkMode,
     setTaipei101BlinkMode,
     triggerTaipei101Show,
+    triggerMiramarBoost,
+    toggleGrandHotelLight,
+    toggleCksMemorial,
+    toggleGondolaSpeed,
     pulseStar,
     shakeTree
   };

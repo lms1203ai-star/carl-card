@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'winter-town-card-v1.4.2';
+const CACHE_VERSION = 'winter-town-card-v1.5.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const CORE_ASSETS = [
   './css/style.css',
   './js/main.js',
   './js/clayMaterials.js',
+  './js/landmarks.js',
   './js/sceneManager.js',
   './js/townBuilder.js',
   './js/weatherSystem.js',
@@ -71,22 +72,37 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 同源靜態資源：Cache-First + 背景更新
+  // 同源靜態資源：vendor 與圖示採 Cache-First；專案自身 HTML/JS/CSS 採 Network-First，避免更新後被舊快取鎖死
   if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        const networkFetch = fetch(req)
-          .then((res) => {
-            if (res && res.status === 200) {
-              const copy = res.clone();
-              caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
-            }
-            return res;
-          })
-          .catch(() => cached || Response.error());
+    const isImmutableVendor = url.pathname.includes('/vendor/') || url.pathname.includes('/assets/icons/');
+    if (isImmutableVendor) {
+      event.respondWith(
+        caches.match(req).then((cached) => {
+          const networkFetch = fetch(req)
+            .then((res) => {
+              if (res && res.status === 200) {
+                const copy = res.clone();
+                caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
+              }
+              return res;
+            })
+            .catch(() => cached || Response.error());
+          return cached || networkFetch;
+        })
+      );
+      return;
+    }
 
-        return cached || networkFetch;
-      })
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || Response.error()))
     );
   }
 });
